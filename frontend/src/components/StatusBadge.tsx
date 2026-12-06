@@ -35,7 +35,7 @@ export function CallStatusBadge({ status }: { status: CallStatus | string | null
   return (
     <span
       className={cn(
-        'inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-medium',
+        'inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 py-0.5 text-xs font-medium',
         style
       )}
     >
@@ -48,13 +48,13 @@ export function CallStatusBadge({ status }: { status: CallStatus | string | null
 export function CallModeBadge({ isMock, provider }: { isMock: boolean; provider?: string }) {
   if (isMock) {
     return (
-      <span className="inline-flex items-center rounded-md border border-amber-200 bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-700 dark:border-amber-800/80 dark:bg-amber-950/50 dark:text-amber-300">
+      <span className="inline-flex items-center whitespace-nowrap rounded-md border border-amber-200 bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-700 dark:border-amber-800/80 dark:bg-amber-950/50 dark:text-amber-300">
         Mock Simulation
       </span>
     );
   }
   return (
-    <span className="inline-flex items-center rounded-md border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[11px] font-medium text-emerald-700 dark:border-emerald-800/80 dark:bg-emerald-950/50 dark:text-emerald-300">
+    <span className="inline-flex items-center whitespace-nowrap rounded-md border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[11px] font-medium text-emerald-700 dark:border-emerald-800/80 dark:bg-emerald-950/50 dark:text-emerald-300">
       Live • {provider || 'Telephony'}
     </span>
   );

@@ -1,7 +1,7 @@
 from typing import Optional
 import uuid
 
-from fastapi import APIRouter, Depends, Query, status
+from fastapi import APIRouter, Depends, Query, Response, status
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_admin
@@ -73,5 +73,6 @@ def delete_customer(
     customer_id: uuid.UUID,
     db: Session = Depends(get_db),
     _: AdminUser = Depends(get_current_admin),
-) -> None:
+) -> Response:
     customer_service.delete_customer(db, customer_id)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)

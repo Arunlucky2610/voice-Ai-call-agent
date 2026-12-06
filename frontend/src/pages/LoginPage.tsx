@@ -97,10 +97,12 @@ export function LoginPage() {
           </form>
         </div>
 
-        <p className="mt-4 text-center text-[11px] text-zinc-500 dark:text-zinc-400">
-          Default development admin: <code className="font-mono">admin@voicepulse.ai</code> /{' '}
-          <code className="font-mono">Admin@12345</code>
-        </p>
+        {import.meta.env.DEV && (
+          <p className="mt-4 text-center text-[11px] text-zinc-500 dark:text-zinc-400">
+            Default development admin: <code className="font-mono">admin@voicepulse.ai</code> /{' '}
+            <code className="font-mono">Admin@12345</code>
+          </p>
+        )}
       </div>
     </div>
   );

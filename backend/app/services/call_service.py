@@ -429,6 +429,35 @@ async def process_telephony_webhook(
         db.commit()
         return {"status": "ignored", "reason": "matching_call_not_found"}
 
+    # Idempotency: ignore duplicate already-processed events for same call, source, and status
+    if normalized.provider_call_id:
+        duplicate_event = (
+            db.query(WebhookEvent.id)
+            .filter(
+                WebhookEvent.id != event.id,
+                WebhookEvent.call_id == call.id,
+                WebhookEvent.source == normalized.provider_name,
+                WebhookEvent.event_type == normalized.status,
+                WebhookEvent.external_event_id == normalized.provider_call_id,
+                WebhookEvent.processed.is_(True),
+            )
+            .first()
+        )
+        if duplicate_event:
+            event.error_message = "Duplicate webhook event ignored."
+            event.processed = True
+            event.processed_at = datetime.now(timezone.utc)
+            db.commit()
+            return {"status": "duplicate_ignored", "call_id": str(call.id), "call_status": call.status}
+
+    # Prevent out-of-order non-terminal webhook from regressing a terminal call
+    if call.status in TERMINAL_CALL_STATUSES and normalized.status not in TERMINAL_CALL_STATUSES:
+        event.error_message = f"Ignored out-of-order status '{normalized.status}' for terminal call '{call.status}'."
+        event.processed = True
+        event.processed_at = datetime.now(timezone.utc)
+        db.commit()
+        return {"status": "ignored_out_of_order", "call_id": str(call.id), "call_status": call.status}
+
     call.status = normalized.status
     if normalized.started_at:
         call.started_at = normalized.started_at

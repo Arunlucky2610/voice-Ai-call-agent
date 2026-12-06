@@ -167,7 +167,7 @@ export function CallHistoryPage() {
                         <CallModeBadge isMock={call.is_mock} provider={call.provider_name} />
                       </div>
                     </td>
-                    <td className="px-4 py-3.5 text-zinc-600 dark:text-zinc-300">
+                    <td className="px-4 py-3.5 whitespace-nowrap text-zinc-600 dark:text-zinc-300">
                       <p>{formatDateOnly(call.started_at || call.created_at)}</p>
                       <p className="font-mono text-[11px] text-zinc-400">
                         {formatTimeOnly(call.started_at || call.created_at)}
@@ -192,7 +192,7 @@ export function CallHistoryPage() {
                           title={
                             call.has_transcript ? 'Transcript available' : 'No transcript'
                           }
-                          className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[11px] ${
+                          className={`inline-flex items-center gap-1 whitespace-nowrap rounded-md border px-2 py-0.5 text-[11px] ${
                             call.has_transcript
                               ? 'border-indigo-200 bg-indigo-50 text-indigo-700 dark:border-indigo-900 dark:bg-indigo-950/50 dark:text-indigo-300'
                               : 'border-zinc-200 text-zinc-400 dark:border-zinc-800'
@@ -205,7 +205,7 @@ export function CallHistoryPage() {
                           title={
                             call.has_recording ? 'Recording available' : 'No recording'
                           }
-                          className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[11px] ${
+                          className={`inline-flex items-center gap-1 whitespace-nowrap rounded-md border px-2 py-0.5 text-[11px] ${
                             call.has_recording
                               ? 'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-900 dark:bg-emerald-950/50 dark:text-emerald-300'
                               : 'border-zinc-200 text-zinc-400 dark:border-zinc-800'
@@ -232,7 +232,7 @@ export function CallHistoryPage() {
 
           <div className="flex items-center justify-between border-t border-zinc-200 px-4 py-3 text-xs text-zinc-500 dark:border-zinc-800">
             <span>
-              Page {data.page} of {data.total_pages} ({data.total} calls)
+              Page {data.page} of {data.total_pages} ({data.total} {data.total === 1 ? 'call' : 'calls'})
             </span>
             <div className="flex items-center gap-1.5">
               <button

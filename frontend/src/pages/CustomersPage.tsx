@@ -197,7 +197,7 @@ export function CustomersPage() {
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
               <thead>
-                <tr className="border-b border-zinc-200 bg-zinc-50/70 text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:border-zinc-800 dark:bg-zinc-900/60 dark:text-zinc-400">
+                <tr className="border-b border-zinc-200 bg-zinc-50/70 text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:border-zinc-800 dark:bg-zinc-900/60 dark:text-zinc-400 whitespace-nowrap">
                   <th className="px-4 py-3">Customer Name</th>
                   <th className="px-4 py-3">Mobile Number</th>
                   <th className="px-4 py-3">Date Added</th>
@@ -242,13 +242,13 @@ export function CustomersPage() {
                           </div>
                         </div>
                       </td>
-                      <td className="px-4 py-3.5 font-mono text-zinc-700 dark:text-zinc-300">
+                      <td className="px-4 py-3.5 whitespace-nowrap font-mono text-zinc-700 dark:text-zinc-300">
                         {customer.mobile_number}
                       </td>
-                      <td className="px-4 py-3.5 text-zinc-500">
+                      <td className="px-4 py-3.5 whitespace-nowrap text-zinc-500">
                         {formatDateOnly(customer.created_at)}
                       </td>
-                      <td className="px-4 py-3.5 text-zinc-500">
+                      <td className="px-4 py-3.5 whitespace-nowrap text-zinc-500">
                         {formatDateTime(customer.last_call_at)}
                       </td>
                       <td className="px-4 py-3.5 font-mono font-medium text-zinc-900 dark:text-zinc-100">
@@ -261,7 +261,7 @@ export function CustomersPage() {
                         <div className="flex items-center justify-end gap-1.5">
                           <button
                             onClick={() => setCallCustomer(customer)}
-                            className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-semibold text-white shadow-sm transition hover:bg-indigo-500"
+                            className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-semibold text-white shadow-sm transition hover:bg-indigo-500"
                           >
                             <PhoneCall className="h-3.5 w-3.5" />
                             Voice Call

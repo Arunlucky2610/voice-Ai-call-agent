@@ -179,7 +179,7 @@ export function CallConfirmModal({ customer, onClose }: CallConfirmModalProps) {
             </div>
             {!liveEnabled && (
               <p className="mt-1 text-[11px] text-zinc-500 dark:text-zinc-400">
-                Live calling is disabled (`ALLOW_LIVE_CALLS=false`). Mock mode safely tests the full flow without spending money.
+                Live calling is disabled (<code className="font-mono">ALLOW_LIVE_CALLS=false</code>). Mock mode safely tests the full flow without spending money.
               </p>
             )}
           </div>

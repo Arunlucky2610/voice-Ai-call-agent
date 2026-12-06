@@ -185,6 +185,29 @@ def test_call_cancel_and_telephony_webhooks_and_dashboard(client, auth_headers):
     assert wh.json()["status"] == "processed"
     assert wh.json()["call_status"] == "Completed"
 
+    # Duplicate telephony webhook should be idempotently ignored
+    wh_dup = client.post(
+        "/api/webhooks/telephony",
+        data={
+            "CallSid": c2["provider_call_id"],
+            "Status": "completed",
+            "Duration": "37",
+        },
+    )
+    assert wh_dup.status_code == 200
+    assert wh_dup.json()["status"] == "duplicate_ignored"
+
+    # Out-of-order non-terminal webhook should not regress Completed call
+    wh_late = client.post(
+        "/api/webhooks/telephony",
+        data={
+            "CallSid": c2["provider_call_id"],
+            "Status": "ringing",
+        },
+    )
+    assert wh_late.status_code == 200
+    assert wh_late.json()["status"] == "ignored_out_of_order"
+
     # Simulate Lyzr post-call webhook with HMAC signature check
     old_secret = settings.LYZR_WEBHOOK_SECRET
     settings.LYZR_WEBHOOK_SECRET = "test-lyzr-secret"

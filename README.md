@@ -1,115 +1,118 @@
 <div align="center">
 
-# 🎙️ VoicePulse AI — Bilingual AI Voice Calling Management System
+# VoicePulse AI
 
-**Production-minded outbound AI voice calling platform supporting natural Telugu, English, and Telugu–English code-switching conversations.**
+### Bilingual AI Voice Calling Management System (Telugu & English)
 
-[![FastAPI](https://img.shields.io/badge/FastAPI-0.115-009688?style=flat-square&logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
-[![React](https://img.shields.io/badge/React-18-61DAFB?style=flat-square&logo=react&logoColor=black)](https://react.dev/)
-[![TypeScript](https://img.shields.io/badge/TypeScript-5.6-3178C6?style=flat-square&logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
-[![PostgreSQL](https://img.shields.io/badge/PostgreSQL-15-4169E1?style=flat-square&logo=postgresql&logoColor=white)](https://www.postgresql.org/)
-[![Lyzr AI](https://img.shields.io/badge/AI-Lyzr%20Agent%20Studio-6366F1?style=flat-square)](https://www.lyzr.ai/)
-[![Exotel India](https://img.shields.io/badge/Telephony-Exotel%20India%20%7C%20Mock-10B981?style=flat-square)](https://exotel.com/)
+[![FastAPI](https://img.shields.io/badge/FastAPI-0.115-009688?style=for-the-badge&logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
+[![React](https://img.shields.io/badge/React-18-61DAFB?style=for-the-badge&logo=react&logoColor=black)](https://react.dev/)
+[![TypeScript](https://img.shields.io/badge/TypeScript-5.6-3178C6?style=for-the-badge&logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
+[![PostgreSQL](https://img.shields.io/badge/PostgreSQL-15-4169E1?style=for-the-badge&logo=postgresql&logoColor=white)](https://www.postgresql.org/)
+[![Lyzr AI](https://img.shields.io/badge/Lyzr_AI-Voice_Agent-6366F1?style=for-the-badge)](https://www.lyzr.ai/)
+[![Exotel](https://img.shields.io/badge/Exotel-India_Outbound-10B981?style=for-the-badge)](https://exotel.com/)
+
+A full-stack, production-minded **AI Voice Calling Management System** built for administrators to manage customers, enforce Indian outbound calling compliance (consent & DND), and trigger AI voice calls that speak directly to customers in **Telugu, English, and Telugu–English code-switching**.
 
 </div>
 
 ---
 
-## ✨ Overview
+## Table of Contents
 
-**VoicePulse AI** lets an administrator manage customers, verify calling consent & TRAI/DND eligibility, and trigger outbound AI voice calls directly to a customer's saved mobile number with **one click**.
-
-> **Core Principle:** The AI speaks **directly to the customer**—not the administrator. Phone numbers are always fetched and verified on the backend from PostgreSQL, never trusted from untrusted client payloads.
-
-### Key Highlights
-
-- **Bilingual Conversational AI (Telugu + English)**: Configured for natural Telugu, English, and Telugu–English code-switching with customizable business name, call purpose, and system instructions.
-- **Separated AI & Telephony Architecture**:
-  - **AI Layer ([`LyzrVoiceAgentService`](backend/app/integrations/lyzr/voice_agent.py))**: Handles conversation logic, turn inference, and post-call transcript summarization via official Lyzr APIs (zero OpenAI dependency).
-  - **Telephony Layer ([`TelephonyProvider`](backend/app/integrations/telephony/base.py))**: Provider-independent adapter supporting **Safe Mock Simulation** (`MockTelephonyProvider`) for zero-cost testing and **Exotel India** (`ExotelTelephonyProvider`) for real Indian outbound calls + bidirectional WebSocket audio streaming.
-- **TRAI / DND & Safety Guardrails**:
-  - Outbound consent tracking (`call_consent_records` audit trail)
-  - DND (Do Not Disturb) blocking
-  - E.164 phone number validation & normalization (`+91...` default)
-  - Duplicate active call & cooldown prevention
-  - Per-admin sliding-window rate limiting
-  - `ALLOW_LIVE_CALLS=false` safe default so no accidental real calls or charges occur during development
-- **Modern SaaS Dashboard**: Linear/Vercel-inspired UI with light & dark mode, live PostgreSQL analytics, searchable/paginated customer table, masked-number call confirmation modal, call history filters, Telugu/English transcript viewer, and audio recording player.
+- [Core Architecture](#-core-architecture)
+- [Implemented Features](#-implemented-features)
+- [Tech Stack](#-tech-stack)
+- [Project Structure](#-project-structure)
+- [Quick Start](#-quick-start)
+- [Environment Configuration](#-environment-configuration)
+- [API Endpoints](#-api-endpoints)
+- [Testing](#-running-tests)
+- [Going Live (Lyzr AI + Exotel India)](#-enabling-live-outbound-calls-india)
+- [Security & Compliance](#-security--compliance)
 
 ---
 
-## 🏗️ System Architecture
+## Core Architecture
+
+**VoicePulse AI** strictly separates **AI intelligence** from **telephony transport** and enforces server-side verification on every call:
+
+1. The **AI speaks directly to the customer**, never to the administrator.
+2. Phone numbers are **always retrieved from PostgreSQL** by `customer_id`—never accepted blindly from the frontend.
+3. **Mock Mode** is enabled by default (`ALLOW_LIVE_CALLS=false`) so the entire workflow can be tested safely at zero cost.
 
 ```mermaid
 flowchart LR
-    A["Admin Dashboard<br/>(React + Vite + TanStack Query)"] -->|"1. Click Voice Call & Confirm"| B["FastAPI Backend<br/>POST /api/calls/{id}/initiate"]
-    B -->|"2. Verify JWT, Consent, DND,<br/>Cooldown & Saved E.164 Number"| C[("PostgreSQL 15<br/>Customers, Calls, Consent, Webhooks")]
-    B -->|"3a. Mock Mode (Default)"| D["MockTelephonyProvider<br/>Simulated Bilingual Lifecycle"]
-    B -->|"3b. Live Mode (ALLOW_LIVE_CALLS=true)"| E["Exotel India Connect Voice AI<br/>api.in.exotel.com"]
-    E <-->|"4. Bidirectional Audio Stream"| F["WebSocket Media Bridge<br/>/ws/telephony/media/{call_id}"]
-    E -->|"5. StatusCallback Webhook"| G["POST /api/webhooks/telephony"]
-    F <-->|"6. Turn Inference & Summary"| H["Lyzr Agent Studio API<br/>agent-prod / voice-livekit"]
-    H -->|"7. Post-Call Webhook (HMAC-SHA256)"| I["POST /api/webhooks/lyzr"]
-    G --> C
-    I --> C
+    UI["Admin Dashboard<br/>React + TypeScript + TanStack Query"] -->|"1. Confirm Masked Number & Initiate"| API["FastAPI Backend<br/>POST /api/calls/{id}/initiate"]
+    API -->|"2. Verify JWT, Consent, DND,<br/>Cooldown & Saved E.164 Number"| DB[("PostgreSQL 15<br/>Customers · Calls · Consent · Webhooks")]
+    API -->|"3a. Development (Default)"| MOCK["MockTelephonyProvider<br/>Bilingual Simulation & Transcripts"]
+    API -->|"3b. Live Mode (ALLOW_LIVE_CALLS=true)"| EXO["Exotel Connect Voice AI<br/>api.in.exotel.com"]
+    EXO <-->|"4. Bidirectional Audio Stream"| WS["WebSocket Media Bridge<br/>/ws/telephony/media/{call_id}"]
+    EXO -->|"5. StatusCallback Events"| WH1["POST /api/webhooks/telephony"]
+    WS <-->|"6. Turn Inference & Summary"| LYZR["Lyzr Agent Studio API<br/>agent-prod · voice-livekit"]
+    LYZR -->|"7. Post-Call Webhook (HMAC-SHA256)"| WH2["POST /api/webhooks/lyzr"]
+    WH1 --> DB
+    WH2 --> DB
 ```
 
 ---
 
-## 🚀 Features
+## Implemented Features
 
-| Module | Capabilities |
+| Area | Capabilities |
 | :--- | :--- |
-| **Dashboard** | Live stats from PostgreSQL (Total Customers, Total Calls, Successful Calls, Failed/Missed, Total Duration), 7-day call activity chart, status breakdown, recent calls, and quick actions. |
-| **Customer Management** | Add, view, edit, delete customers; E.164 mobile validation (`+91` default); duplicate phone check; search & pagination; consent & DND status; dedicated **Voice Call** button per row. |
-| **Voice Call Workflow** | Confirmation modal with customer name & masked phone (`+91 ••••••3210`), eligibility verification, mock scenario selector (Bilingual Telugu+English, English, No Answer, Busy, Failed), and real-time status tracking. |
-| **Call History & Detail** | Filter by status, date range, and search query; full Telugu/English transcript viewer; AI-generated summary & call outcome; recording player; interactive mock lifecycle stepper. |
-| **AI & Telephony Settings** | Edit Business Name, Call Purpose, Default Languages, Lyzr Agent ID, and System Prompt; live **Verify** button for Lyzr Voice Agent & Exotel readiness. |
+| **Authentication** | JWT Bearer authentication, `bcrypt` password hashing, protected API routes, and password rotation endpoint. |
+| **Dashboard** | Real-time PostgreSQL metrics (Total Customers, Total Calls, Successful Calls, Failed/Missed, Total Talk Duration), 7-day call activity chart, status breakdown, and recent activity. |
+| **Customer Management** | Create, view, edit, and delete customers; E.164 phone validation (`+91` default); duplicate phone prevention; search & pagination; consent/DND flags; per-row **Voice Call** button. |
+| **Outbound Voice Calls** | Confirmation dialog with masked phone (`+91 ••••••3210`), consent & DND checks, sliding-window rate limiter, duplicate/cooldown guard, and full status lifecycle (`Pending` → `Initiating` → `Ringing` → `In Progress` → `Completed` / `Failed` / `No Answer` / `Busy` / `Cancelled`). |
+| **Call History & Detail** | Search & filter by status and date range; Telugu/English UTF-8 transcript viewer; AI-generated summary & outcome; audio recording player; interactive mock call stepper. |
+| **AI & Telephony Settings** | Editable Business Name, Call Purpose, Default Languages (`te-IN / en-IN`), Lyzr Agent ID, and System Instructions; live integration status & Lyzr agent verification. |
 
 ---
 
-## 🛠️ Tech Stack
+## Tech Stack
 
-- **Frontend**: React 18, TypeScript, Vite, Tailwind CSS, TanStack Query, React Router, Lucide Icons, Sonner Toasts
-- **Backend**: Python 3.11+, FastAPI, Pydantic v2, SQLAlchemy 2.0, Alembic, `httpx`, `phonenumbers`, `bcrypt`, `python-jose`
-- **Database**: PostgreSQL 15
-- **AI Platform**: Lyzr Agent Studio (`voice-livekit.studio.lyzr.ai`, `agent-prod.studio.lyzr.ai`, `scheduler.studio.lyzr.ai`)
-- **Telephony**: Exotel Connect Voice AI API (India) + Built-in Mock Provider
+| Layer | Technologies |
+| :--- | :--- |
+| **Frontend** | React 18, TypeScript, Vite, Tailwind CSS, TanStack Query v5, React Router v6, Lucide Icons, Sonner |
+| **Backend** | Python 3.11+, FastAPI, Pydantic v2, SQLAlchemy 2.0, Alembic, `httpx`, `phonenumbers`, `bcrypt`, `python-jose` |
+| **Database** | PostgreSQL 15 (Local or Docker Compose) |
+| **AI Platform** | Lyzr Agent Studio (`voice-livekit.studio.lyzr.ai`, `agent-prod.studio.lyzr.ai`, `scheduler.studio.lyzr.ai`) |
+| **Telephony** | Exotel Connect Voice AI API (India) + Built-in Mock Provider |
 
 ---
 
-## 📂 Project Structure
+## Project Structure
 
 ```text
 voice-Ai-call-agent/
 ├── backend/
-│   ├── alembic/                      # Alembic migrations & environment
+│   ├── alembic/                      # Database migration scripts
 │   ├── app/
 │   │   ├── api/
-│   │   │   ├── deps.py               # JWT admin dependency
+│   │   │   ├── deps.py               # JWT admin auth dependency
 │   │   │   └── routes/               # auth, customers, calls, webhooks, dashboard, settings, media_ws
-│   │   ├── core/                     # config, security (JWT/bcrypt/HMAC), phone (E.164), rate_limit, logging
-│   │   ├── database/                 # SQLAlchemy engine & session
+│   │   ├── core/                     # config, security, phone (E.164), rate_limit, logging
+│   │   ├── database/                 # SQLAlchemy engine & session factory
 │   │   ├── integrations/
 │   │   │   ├── lyzr/                 # client.py, voice_agent.py, schemas.py
 │   │   │   └── telephony/            # base.py, mock.py, exotel.py, provider.py, webhooks.py, schemas.py
-│   │   ├── models/                   # AdminUser, Customer, CallConsentRecord, Call, WebhookEvent, AgentConfig
-│   │   ├── schemas/                  # Pydantic request/response models
+│   │   ├── models/                   # AdminUser, Customer, CallConsentRecord, Call, WebhookEvent, AgentConfiguration
+│   │   ├── schemas/                  # Pydantic validation & serialization schemas
 │   │   ├── services/                 # customer_service, call_service, dashboard_service, seed_service
-│   │   └── main.py                   # FastAPI application entrypoint
-│   ├── tests/                        # Pytest API & integration test suite
+│   │   └── main.py                   # FastAPI application & router registration
+│   ├── tests/                        # Pytest API & integration tests
 │   ├── pyproject.toml
 │   ├── requirements.txt
 │   └── .env.example
 ├── frontend/
 │   ├── src/
 │   │   ├── components/               # CallConfirmModal, CustomerFormModal, CustomerDetailDrawer, StatusBadge
-│   │   ├── hooks/                    # useAuth, useTheme
-│   │   ├── layouts/                  # DashboardLayout (Sidebar, Topbar, Theme & Mode indicators)
-│   │   ├── lib/                      # Date, duration & className utilities
+│   │   ├── hooks/                    # useAuth, useTheme (Light/Dark)
+│   │   ├── layouts/                  # Responsive SaaS Sidebar & Topbar layout
+│   │   ├── lib/                      # Date, duration & styling helpers
 │   │   ├── pages/                    # Login, Dashboard, Customers, CallHistory, CallDetail, Settings
-│   │   ├── services/                 # Typed API client & endpoint wrappers
-│   │   └── types/                    # TypeScript interfaces
+│   │   ├── services/                 # Typed fetch wrapper & API endpoint clients
+│   │   └── types/                    # TypeScript domain interfaces
 │   ├── package.json
 │   └── .env.example
 ├── docker-compose.yml                # PostgreSQL 15 container
@@ -118,41 +121,44 @@ voice-Ai-call-agent/
 
 ---
 
-## ⚡ Quick Start (Local Development)
+## Quick Start
 
-### 1. Start PostgreSQL
+### 1. Database (PostgreSQL)
 
-**Option A — Docker Compose:**
+Choose either Docker Compose or your local PostgreSQL installation:
+
 ```bash
+# Option A: Docker Compose
 docker compose up -d
-```
 
-**Option B — Local PostgreSQL:**
-```bash
+# Option B: Local PostgreSQL
 createdb voice_ai_call_agent
 ```
 
-### 2. Setup & Run Backend
+### 2. Backend Setup
 
 ```bash
 cd backend
 cp .env.example .env
-# Update DATABASE_URL in backend/.env if using custom Postgres credentials
+# Edit backend/.env with your PostgreSQL DATABASE_URL and secrets
 
 python3 -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
 
-# Run database migrations
+# Apply database migrations
 alembic upgrade head
 
-# Start FastAPI server
+# Start the FastAPI server
 uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
 ```
 
-> On first startup, the backend seeds the default admin (`admin@voicepulse.ai` / `Admin@12345`) and default bilingual AI agent configuration. **No fake customers or calls are ever seeded.**
+> On initial startup, the backend automatically seeds:
+> - **Default Admin**: `admin@voicepulse.ai` / `Admin@12345` *(configurable via `.env`)*
+> - **Default Agent Configuration**: Bilingual Telugu & English voice instructions
+> - **Zero fake customers or calls** are ever created.
 
-### 3. Setup & Run Frontend
+### 3. Frontend Setup
 
 ```bash
 cd frontend
@@ -161,43 +167,53 @@ npm install
 npm run dev
 ```
 
-Open **`http://localhost:5173`** in your browser (Swagger API docs at **`http://localhost:8000/docs`**).
+Access the application:
+- **Frontend Console**: `http://localhost:5173`
+- **Swagger API Docs**: `http://localhost:8000/docs`
 
 ---
 
-## 🔌 API Reference
+## Environment Configuration
 
-| Category | Method & Endpoint | Description |
+Key variables in [`backend/.env.example`](backend/.env.example):
+
+| Variable | Default | Description |
 | :--- | :--- | :--- |
-| **Health** | `GET /health` | Service status, active telephony mode & live-call flag |
-| **Auth** | `POST /api/auth/login` | Admin login (returns JWT Bearer token) |
-| **Auth** | `GET /api/auth/me` | Current authenticated admin profile |
-| **Auth** | `POST /api/auth/change-password` | Update admin password |
-| **Customers** | `POST /api/customers` | Create customer with E.164 phone & duplicate validation |
-| **Customers** | `GET /api/customers` | Search & paginate customers with call counts/status |
-| **Customers** | `GET /api/customers/{id}` | Customer detail |
-| **Customers** | `PUT /api/customers/{id}` | Update customer & log consent changes |
-| **Customers** | `POST /api/customers/{id}/consent` | Record explicit consent / DND update |
-| **Customers** | `DELETE /api/customers/{id}` | Delete customer |
-| **Calls** | `POST /api/calls/{customer_id}/initiate` | Initiate outbound AI call (Mock or Exotel) |
-| **Calls** | `GET /api/calls` | Search & filter call history (status, date range) |
-| **Calls** | `GET /api/calls/{call_id}` | Detailed call record, transcript, AI summary & recording |
-| **Calls** | `POST /api/calls/{call_id}/mock-progress` | Advance/complete a mock simulation call |
-| **Calls** | `POST /api/calls/{call_id}/cancel` | Cancel an active call (when supported by provider) |
-| **Dashboard** | `GET /api/dashboard/stats` | Real-time aggregated call & customer metrics |
-| **Dashboard** | `GET /api/dashboard/recent-calls` | Latest call records |
-| **Dashboard** | `GET /api/dashboard/overview` | Combined stats, recent calls & recent customers |
-| **Settings** | `GET / PUT /api/settings/agent` | View/update bilingual AI agent prompt & business context |
-| **Settings** | `GET /api/settings/integrations` | Check Lyzr & Exotel configuration & verify Lyzr agent |
-| **Webhooks** | `POST /api/webhooks/telephony` | Exotel `StatusCallback` receiver (HMAC-SHA256 optional/verified) |
-| **Webhooks** | `POST /api/webhooks/lyzr` | Lyzr post-call webhook receiver (`X-Webhook-Signature`) |
-| **Media WS** | `WS /ws/telephony/media/{call_id}` | Bidirectional WebSocket stream for Exotel Connect Voice AI |
+| `DATABASE_URL` | `postgresql+psycopg2://...` | PostgreSQL connection string |
+| `SECRET_KEY` | — | Strong random JWT signing secret |
+| `ALLOW_LIVE_CALLS` | `false` | Safety lock; must be `true` for real PSTN calls |
+| `TELEPHONY_PROVIDER` | `mock` | `mock` for safe simulation, `exotel` for live India calls |
+| `REQUIRE_CALL_CONSENT` | `true` | Blocks calls to customers without consent |
+| `BLOCK_DND_NUMBERS` | `true` | Blocks calls to DND-flagged numbers (TRAI compliance) |
+| `CALL_RATE_LIMIT_PER_MINUTE` | `10` | Max call initiations per admin per minute |
+| `ACTIVE_CALL_COOLDOWN_SECONDS` | `60` | Cooldown window to prevent accidental duplicate calls |
+| `LYZR_API_KEY` | — | Lyzr Studio API key (`x-api-key`) |
+| `LYZR_AGENT_ID` | — | Lyzr Voice Agent ID |
+| `EXOTEL_*` | — | Exotel Account SID, API Key, Token, Subdomain & ExoPhone |
 
 ---
 
-## 🧪 Running Tests
+## API Endpoints
 
-Tests run against a dedicated PostgreSQL test database (`voice_ai_call_agent_test`) with mocked HTTP transports—**never placing real phone calls**:
+| Group | Method & Path | Purpose |
+| :--- | :--- | :--- |
+| **Health** | `GET /health` | Health & active provider status |
+| **Auth** | `POST /api/auth/login` · `GET /api/auth/me` · `POST /api/auth/change-password` | Admin authentication & profile |
+| **Customers** | `GET / POST /api/customers` · `GET / PUT / DELETE /api/customers/{id}` | Customer CRUD, search & pagination |
+| **Consent** | `POST /api/customers/{id}/consent` | Update customer consent & DND audit log |
+| **Calls** | `POST /api/calls/{customer_id}/initiate` | Initiate outbound AI call (Mock or Exotel) |
+| **Calls** | `GET /api/calls` · `GET /api/calls/{id}` | Searchable call history & detailed transcript/summary |
+| **Calls** | `POST /api/calls/{id}/mock-progress` · `POST /api/calls/{id}/cancel` | Mock simulation stepper & call cancellation |
+| **Dashboard** | `GET /api/dashboard/stats` · `GET /api/dashboard/recent-calls` · `GET /api/dashboard/overview` | Real-time PostgreSQL analytics |
+| **Settings** | `GET / PUT /api/settings/agent` · `GET /api/settings/integrations` | AI prompt config & Lyzr/Exotel readiness |
+| **Webhooks** | `POST /api/webhooks/telephony` · `POST /api/webhooks/lyzr` | Provider `StatusCallback` & Lyzr post-call webhooks |
+| **Media WS** | `WS /ws/telephony/media/{call_id}` | Bidirectional WebSocket bridge for Exotel Voice AI |
+
+---
+
+## Running Tests
+
+Tests run against a separate PostgreSQL database (`voice_ai_call_agent_test`) with mocked external HTTP calls—**never placing real phone calls**:
 
 ```bash
 createdb voice_ai_call_agent_test   # one-time setup
@@ -205,7 +221,8 @@ cd backend
 .venv/bin/pytest -v
 ```
 
-Frontend production type-check & build:
+Frontend TypeScript check & production build:
+
 ```bash
 cd frontend
 npm run build
@@ -213,36 +230,17 @@ npm run build
 
 ---
 
-## 📞 Enabling Live Outbound Calls (Lyzr AI + Exotel India)
+## Enabling Live Outbound Calls (India)
 
-By default, `ALLOW_LIVE_CALLS=false` and `TELEPHONY_PROVIDER=mock`. When you are ready for live Indian mobile calling:
-
-1. **Configure Lyzr AI** ([lyzr.ai](https://www.lyzr.ai/)):
-   ```env
-   LYZR_API_KEY=your_lyzr_api_key
-   LYZR_AGENT_ID=your_lyzr_voice_agent_id
-   LYZR_USER_ID=your_lyzr_account_email
-   LYZR_WEBHOOK_SECRET=your_optional_hmac_secret
-   ```
-2. **Configure Exotel India** (requires KYC/TRAI DLT registration & an ExoPhone):
-   ```env
-   TELEPHONY_PROVIDER=exotel
-   ALLOW_LIVE_CALLS=true
-   PUBLIC_BASE_URL=https://your-public-backend-domain.com
-
-   EXOTEL_ACCOUNT_SID=your_exotel_sid
-   EXOTEL_API_KEY=your_exotel_api_key
-   EXOTEL_API_TOKEN=your_exotel_api_token
-   EXOTEL_SUBDOMAIN=api.in.exotel.com
-   EXOTEL_CALLER_ID=your_exophone_number
-   EXOTEL_WEBHOOK_SECRET=your_optional_hmac_secret
-   ```
-3. Restart the backend and click **Verify** in **AI & Telephony Settings** to confirm live connectivity.
+1. **Lyzr AI ([lyzr.ai](https://www.lyzr.ai/))**: Add `LYZR_API_KEY`, `LYZR_AGENT_ID`, `LYZR_USER_ID`, and optional `LYZR_WEBHOOK_SECRET` to `backend/.env`.
+2. **Exotel India**: Complete Exotel KYC / TRAI DLT registration, obtain an ExoPhone (`EXOTEL_CALLER_ID`), and enable the **Connect Voice AI API** (`api.in.exotel.com`).
+3. **Public HTTPS/WSS URL**: Deploy or tunnel your backend (e.g., Cloud Run, Render, Railway, or ngrok) and set `PUBLIC_BASE_URL=https://your-domain.com` so Exotel can reach `/api/webhooks/telephony` and `/ws/telephony/media/{call_id}`.
+4. **Activate Live Mode**: Set `TELEPHONY_PROVIDER=exotel` and `ALLOW_LIVE_CALLS=true`, restart the backend, and click **Verify** on the **AI & Telephony** settings page.
 
 ---
 
-## 🔐 Security & Compliance Notes
+## Security & Compliance
 
-- **Never commit `.env` files**: Both `backend/.env` and `frontend/.env` are excluded in `.gitignore`.
-- **Indian Outbound Calling (TRAI / DND)**: Always maintain verifiable customer opt-in consent (`REQUIRE_CALL_CONSENT=true`) and respect DND registries (`BLOCK_DND_NUMBERS=true`).
-- **Admin Credentials**: Change `DEFAULT_ADMIN_PASSWORD` and `SECRET_KEY` before deploying to any shared or production environment.
+- `backend/.env` and `frontend/.env` are excluded from Git via `.gitignore`.
+- Webhook payloads support HMAC-SHA256 signature validation (`X-Webhook-Signature` / `X-Exotel-Signature`).
+- Rotate `SECRET_KEY` and `DEFAULT_ADMIN_PASSWORD` before deploying to production.

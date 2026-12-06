@@ -2,7 +2,7 @@
 
 # VoicePulse AI
 
-### Bilingual AI Voice Calling Management System (Telugu & English)
+### Multilingual AI Voice Calling Management System
 
 [![FastAPI](https://img.shields.io/badge/FastAPI-0.115-009688?style=for-the-badge&logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
 [![React](https://img.shields.io/badge/React-18-61DAFB?style=for-the-badge&logo=react&logoColor=black)](https://react.dev/)
@@ -11,7 +11,7 @@
 [![Lyzr AI](https://img.shields.io/badge/Lyzr_AI-Voice_Agent-6366F1?style=for-the-badge)](https://www.lyzr.ai/)
 [![Exotel](https://img.shields.io/badge/Exotel-India_Outbound-10B981?style=for-the-badge)](https://exotel.com/)
 
-A full-stack, production-minded **AI Voice Calling Management System** built for administrators to manage customers, enforce Indian outbound calling compliance (consent & DND), and trigger AI voice calls that speak directly to customers in **Telugu, English, and Telugu–English code-switching**.
+A full-stack, production-minded **AI Voice Calling Management System** built for administrators to manage customers, enforce Indian outbound calling compliance (consent & DND), and trigger AI voice calls that speak directly to customers in **multiple languages—including Telugu, English, Hindi, Tamil, Kannada, Malayalam, and other STT/TTS-supported languages—not Telugu only**.
 
 </div>
 
@@ -20,6 +20,7 @@ A full-stack, production-minded **AI Voice Calling Management System** built for
 ## Table of Contents
 
 - [Core Architecture](#-core-architecture)
+- [Multilingual AI Voice Support](#-multilingual-ai-voice-support)
 - [Implemented Features](#-implemented-features)
 - [Tech Stack](#-tech-stack)
 - [Project Structure](#-project-structure)
@@ -53,6 +54,57 @@ flowchart LR
     WH1 --> DB
     WH2 --> DB
 ```
+
+---
+
+## Multilingual AI Voice Support
+
+**VoicePulse AI supports multiple languages—not Telugu only.** The voice pipeline is designed for multilingual Indian and English customer conversations with per-customer language preferences and automatic mid-call adaptation.
+
+### 1. Supported Languages & Language Codes
+
+| Language | Native Name | BCP-47 Code | Configured STT / TTS Providers |
+| :--- | :--- | :--- | :--- |
+| **Telugu** | తెలుగు | `te-IN` | Sarvam / Deepgram STT · Sarvam / ElevenLabs TTS |
+| **English (India)** | English | `en-IN` | Sarvam / Deepgram STT · ElevenLabs / Cartesia TTS |
+| **Hindi** | हिन्दी | `hi-IN` | Sarvam / Deepgram STT · Sarvam / ElevenLabs TTS |
+| **Tamil** | தமிழ் | `ta-IN` | Sarvam STT · Sarvam / ElevenLabs TTS |
+| **Kannada** | ಕನ್ನಡ | `kn-IN` | Sarvam STT · Sarvam TTS |
+| **Malayalam** | മലയാളം | `ml-IN` | Sarvam STT · Sarvam TTS |
+| **Additional Languages** | — | Any BCP-47 | Extensible via Lyzr LiveKit STT/TTS plugins |
+
+### 2. Automatic Language Detection
+- Implemented in [`backend/app/core/languages.py`](backend/app/core/languages.py) (`detect_text_language` and `resolve_turn_language`) and configured via `DEFAULT_LANGUAGE_MODE=auto`.
+- When a customer speaks, the STT engine and turn resolver detect the language automatically. If detection confidence is low or ambiguous, the AI agent politely asks the customer which language they prefer rather than guessing.
+
+### 3. Same-Language Response Behavior
+- The active language is injected into the Lyzr Voice Agent session context (`build_call_instructions` in [`voice_agent.py`](backend/app/integrations/lyzr/voice_agent.py)), instructing the LLM and TTS engine to reply in the exact language the customer is speaking.
+- Per-customer language preferences (`preferred_language`: `auto`, `te-IN`, `en-IN`, `hi-IN`, `ta-IN`, `kn-IN`, `ml-IN`) are stored in PostgreSQL and editable in the **Add/Edit Customer** modal.
+
+### 4. Mid-Call Language Switching
+- Customers can switch languages naturally mid-call (e.g., starting in **Telugu**, switching to **English**, then switching to **Hindi**).
+- `resolve_turn_language` updates `active_language` on each turn while preserving the shared `session_id` (`call_{call_id}`), ensuring full conversation context is retained across language switches.
+
+### 5. STT / TTS Provider Configuration
+- Configure `MULTILINGUAL_STT_PROVIDER`, `MULTILINGUAL_TTS_PROVIDER`, `DEFAULT_LANGUAGE_MODE`, and `SUPPORTED_LANGUAGES` in `backend/.env`.
+- In **Lyzr Agent Studio** (`voice-livekit.studio.lyzr.ai`), configure your Voice Agent in **Pipeline Mode** with multilingual/Indic STT and TTS plugins (such as Sarvam AI, Deepgram, or ElevenLabs) matching your target languages.
+
+### 6. Adding More Languages in the Future
+1. Confirm your chosen STT and TTS providers in Lyzr LiveKit support the target BCP-47 language code.
+2. Add a `LanguageProfile` entry to `SUPPORTED_LANGUAGES` in [`backend/app/core/languages.py`](backend/app/core/languages.py) and its script/detector rule if needed.
+3. Append the code to `SUPPORTED_LANGUAGES` in `backend/.env` and add the `<option>` to `CustomerFormModal.tsx`.
+4. Add language detection & switching tests, then verify with real audio before marking `verified_real_audio=True`.
+
+### 7. Language Verification Status (Honest Audit)
+
+| Language | STT Provider / Model | STT Verified | TTS Provider / Model | TTS Verified | Real Audio Tested | Language Switching Tested | Final Status | Failure Reason, If Any |
+| :--- | :--- | :---: | :--- | :---: | :---: | :---: | :--- | :--- |
+| **Telugu (`te-IN`)** | Sarvam (`saaras:v2`) / Deepgram (via Lyzr LiveKit) | No | Sarvam (`bulbul`) / ElevenLabs (via Lyzr LiveKit) | No | No | Mock Only | **Configured** (Pending) | Missing `LYZR_API_KEY`, `LYZR_AGENT_ID`, and live STT/TTS provider keys |
+| **English (`en-IN`)** | Sarvam (`saaras:v2`) / Deepgram Nova-2 (via Lyzr LiveKit) | No | ElevenLabs / Cartesia / Sarvam (via Lyzr LiveKit) | No | No | Mock Only | **Configured** (Pending) | Missing `LYZR_API_KEY`, `LYZR_AGENT_ID`, and live STT/TTS provider keys |
+| **Hindi (`hi-IN`)** | Sarvam (`saaras:v2`) / Deepgram (via Lyzr LiveKit) | No | Sarvam (`bulbul`) / ElevenLabs (via Lyzr LiveKit) | No | No | Mock Only | **Configured** (Pending) | Missing `LYZR_API_KEY`, `LYZR_AGENT_ID`, and live STT/TTS provider keys |
+| **Tamil (`ta-IN`)** | Sarvam (`saaras:v2`) (via Lyzr LiveKit) | No | Sarvam (`bulbul`) / ElevenLabs (via Lyzr LiveKit) | No | No | Mock Only | **Configured** (Pending) | Missing `LYZR_API_KEY`, `LYZR_AGENT_ID`, and live STT/TTS provider keys |
+| **Kannada (`kn-IN`)** | Sarvam (`saaras:v2`) (via Lyzr LiveKit) | No | Sarvam (`bulbul`) (via Lyzr LiveKit) | No | No | Mock Only | **Configured** (Pending) | Missing `LYZR_API_KEY`, `LYZR_AGENT_ID`, and live STT/TTS provider keys |
+| **Malayalam (`ml-IN`)** | Sarvam (`saaras:v2`) (via Lyzr LiveKit) | No | Sarvam (`bulbul`) (via Lyzr LiveKit) | No | No | Mock Only | **Configured** (Pending) | Missing `LYZR_API_KEY`, `LYZR_AGENT_ID`, and live STT/TTS provider keys |
 
 ---
 
@@ -242,5 +294,21 @@ npm run build
 ## Security & Compliance
 
 - `backend/.env` and `frontend/.env` are excluded from Git via `.gitignore`.
-- Webhook payloads support HMAC-SHA256 signature validation (`X-Webhook-Signature` / `X-Exotel-Signature`).
+- Webhook payloads support HMAC-SHA256 signature validation (`X-Webhook-Signature` / `X-Exotel-Signature`), enforced in production (`APP_ENV=production`).
 - Rotate `SECRET_KEY` and `DEFAULT_ADMIN_PASSWORD` before deploying to production.
+- **Indian Telecom Compliance (TRAI / DLT / Exotel)**:
+  - Complete Exotel business KYC and TRAI DLT entity/header registration before requesting an ExoPhone.
+  - Maintain explicit customer opt-in (`REQUIRE_CALL_CONSENT=true`) and respect DND registries (`BLOCK_DND_NUMBERS=true`).
+
+---
+
+## Troubleshooting Guide
+
+| Symptom | Likely Cause | Fix |
+| :--- | :--- | :--- |
+| `Address already in use` on port `8000` | Another `uvicorn` process is already running | Run `lsof -i :8000` and `kill <PID>` or reuse the running server |
+| `Live calling is disabled (ALLOW_LIVE_CALLS=false)` | Safe development lock is active | Keep `mock` for dev, or set `ALLOW_LIVE_CALLS=true` after adding live keys |
+| `Customer is ineligible` (`400`) | Customer has `dnd_status=true` or `call_consent_given=false` | Update consent / DND status in Customer edit or `/consent` endpoint |
+| `409 Conflict` when clicking Voice Call | An active call or 60s cooldown is active for that customer | Wait for the active call to reach a terminal state or cancel it |
+| Exotel webhooks not arriving | `PUBLIC_BASE_URL` is `http://localhost:8000` | Use a public `https://` URL (Cloud Run, Render, or `ngrok http 8000`) |
+| `401 Unauthorized` on webhooks | `EXOTEL_WEBHOOK_SECRET` or `LYZR_WEBHOOK_SECRET` mismatch | Verify HMAC-SHA256 secret matches in `.env` and provider dashboard |

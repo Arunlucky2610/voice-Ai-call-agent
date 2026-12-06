@@ -15,6 +15,7 @@ class Customer(Base):
     mobile_number: Mapped[str] = mapped_column(String(20), unique=True, nullable=False, index=True)
     email: Mapped[str | None] = mapped_column(String(255), nullable=True)
     notes: Mapped[str | None] = mapped_column(Text, nullable=True)
+    preferred_language: Mapped[str | None] = mapped_column(String(20), nullable=True, default="auto")
 
     # Compliance & eligibility for Indian outbound calling (TRAI / DND / Consent)
     call_consent_given: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)

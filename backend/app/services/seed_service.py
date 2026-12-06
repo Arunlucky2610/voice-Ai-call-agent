@@ -31,11 +31,11 @@ def ensure_default_admin_and_agent(db: Session) -> None:
     agent_exists = db.query(AgentConfiguration.id).filter(AgentConfiguration.is_active.is_(True)).first()
     if not agent_exists:
         agent = AgentConfiguration(
-            name="Bilingual Telugu & English Voice Assistant",
+            name="Multilingual Voice Assistant",
             business_name="Your Business",
-            call_purpose="Polite customer check-in and assistance in Telugu and English",
+            call_purpose="Polite multilingual customer check-in and assistance",
             system_prompt=DEFAULT_SYSTEM_PROMPT,
-            default_language="te-IN / en-IN",
+            default_language="auto",
             lyzr_agent_id=settings.LYZR_AGENT_ID or None,
             is_active=True,
         )

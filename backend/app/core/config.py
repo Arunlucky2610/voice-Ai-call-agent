@@ -57,6 +57,22 @@ class Settings(BaseSettings):
     LYZR_SCHEDULER_BASE_URL: str = "https://scheduler.studio.lyzr.ai"
     LYZR_WEBHOOK_SECRET: str = ""
 
+    # LiveKit SIP Trunking (for Direct Exotel vSIP <-> Lyzr LiveKit Voice Agent)
+    LIVEKIT_URL: str = ""
+    LIVEKIT_API_KEY: str = ""
+    LIVEKIT_API_SECRET: str = ""
+    LIVEKIT_SIP_TRUNK_ID: str = ""
+    LIVEKIT_AGENT_NAME: str = ""
+
+    # Call Reliability
+    CALL_TIMEOUT_SECONDS: int = 1800
+
+    # Multilingual Speech Configuration
+    DEFAULT_LANGUAGE_MODE: str = "auto"
+    SUPPORTED_LANGUAGES: str = "te-IN,en-IN,hi-IN,ta-IN,kn-IN,ml-IN"
+    MULTILINGUAL_STT_PROVIDER: str = "sarvam"
+    MULTILINGUAL_TTS_PROVIDER: str = "sarvam"
+
     @property
     def cors_origins_list(self) -> List[str]:
         return [origin.strip() for origin in self.CORS_ORIGINS.split(",") if origin.strip()]
@@ -73,6 +89,20 @@ class Settings(BaseSettings):
     @property
     def is_lyzr_configured(self) -> bool:
         return bool(self.LYZR_API_KEY and self.LYZR_AGENT_ID)
+
+    @property
+    def is_livekit_sip_configured(self) -> bool:
+        return bool(
+            self.LIVEKIT_URL
+            and self.LIVEKIT_API_KEY
+            and self.LIVEKIT_API_SECRET
+            and self.LIVEKIT_SIP_TRUNK_ID
+        )
+
+    @property
+    def is_public_https_configured(self) -> bool:
+        url = (self.PUBLIC_BASE_URL or "").strip().lower()
+        return url.startswith("https://") and "localhost" not in url and "127.0.0.1" not in url
 
 
 @lru_cache

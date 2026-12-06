@@ -154,6 +154,7 @@ async def initiate_customer_call(
         call_purpose=agent_cfg.call_purpose,
         base_prompt=agent_cfg.system_prompt,
         language_hint=agent_cfg.default_language,
+        customer_preferred_language=customer.preferred_language,
     )
 
     # 6. Create Call record in Pending state
@@ -319,6 +320,29 @@ async def cancel_call(db: Session, call_id: uuid.UUID) -> CallOut:
     return serialize_call(call)
 
 
+def cleanup_timed_out_calls(db: Session) -> int:
+    """Mark stale non-mock active calls exceeding CALL_TIMEOUT_SECONDS as Failed."""
+    cutoff = datetime.now(timezone.utc) - timedelta(seconds=settings.CALL_TIMEOUT_SECONDS)
+    stale = (
+        db.query(Call)
+        .filter(
+            Call.is_mock.is_(False),
+            Call.status.in_(list(ACTIVE_CALL_STATUSES)),
+            Call.created_at < cutoff,
+        )
+        .all()
+    )
+    if not stale:
+        return 0
+    now = datetime.now(timezone.utc)
+    for call in stale:
+        call.status = CallStatus.FAILED.value
+        call.ended_at = now
+        call.error_message = call.error_message or "Call timed out awaiting provider completion."
+    db.commit()
+    return len(stale)
+
+
 def list_calls(
     db: Session,
     search: Optional[str] = None,
@@ -329,6 +353,7 @@ def list_calls(
     page: int = 1,
     page_size: int = 20,
 ) -> CallListResponse:
+    cleanup_timed_out_calls(db)
     query = db.query(Call).join(Customer, Call.customer_id == Customer.id).options(joinedload(Call.customer))
 
     if search and search.strip():

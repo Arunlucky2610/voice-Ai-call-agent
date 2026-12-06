@@ -75,6 +75,68 @@ export function SettingsPage() {
 
   return (
     <div className="space-y-6">
+      {/* 12-Item Real Calling Readiness Panel */}
+      {integrations?.readiness && (
+        <div className="rounded-2xl border border-zinc-200 bg-white p-6 shadow-subtle dark:border-zinc-800 dark:bg-[#111113]">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 className="text-base font-semibold text-zinc-900 dark:text-zinc-100">
+                Real Calling Integration Readiness
+              </h2>
+              <p className="text-xs text-zinc-500 dark:text-zinc-400">
+                Live status across Lyzr, Exotel, LiveKit SIP, Public HTTPS/WSS, and STT/TTS.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => refetchIntegrations()}
+              disabled={verifyingLyzr}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-200 px-3 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-50 dark:border-zinc-800 dark:text-zinc-300 dark:hover:bg-zinc-900"
+            >
+              <RefreshCw className={`h-3.5 w-3.5 ${verifyingLyzr ? 'animate-spin' : ''}`} />
+              Run Safe Health Check
+            </button>
+          </div>
+
+          {integrations.readiness.blocking_reasons.length > 0 && (
+            <div className="mt-4 rounded-xl border border-amber-200 bg-amber-50/70 p-3.5 text-xs text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/30 dark:text-amber-200">
+              <p className="font-semibold">Why Real Outbound Calling Is Currently Blocked:</p>
+              <ul className="mt-1.5 list-disc space-y-0.5 pl-4">
+                {integrations.readiness.blocking_reasons.map((reason, idx) => (
+                  <li key={idx}>{reason}</li>
+                ))}
+              </ul>
+            </div>
+          )}
+
+          <div className="mt-4 grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
+            {integrations.readiness.items.map((item) => {
+              const badgeClass =
+                item.status === 'Connected' || item.status === 'Tested'
+                  ? 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800'
+                  : item.status === 'Configured'
+                    ? 'bg-sky-50 text-sky-700 border-sky-200 dark:bg-sky-950/60 dark:text-sky-300 dark:border-sky-800'
+                    : item.status === 'Failed'
+                      ? 'bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/60 dark:text-rose-300 dark:border-rose-800'
+                      : 'bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-800';
+              return (
+                <div
+                  key={item.key}
+                  className="flex items-center justify-between rounded-xl border border-zinc-200 px-3 py-2.5 text-xs dark:border-zinc-800"
+                >
+                  <span className="font-medium text-zinc-700 dark:text-zinc-300">
+                    {item.label}
+                  </span>
+                  <span className={`whitespace-nowrap rounded-full border px-2 py-0.5 text-[11px] font-medium ${badgeClass}`}>
+                    {item.status}
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
       {/* Integration Health Cards */}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         {/* Lyzr AI Integration Status */}
@@ -87,7 +149,7 @@ export function SettingsPage() {
                   Lyzr AI Voice Integration
                 </h3>
                 <p className="text-xs text-zinc-500">
-                  AI reasoning, Telugu/English conversation & summaries
+                  AI reasoning, multilingual conversation & summaries
                 </p>
               </div>
             </div>
@@ -204,7 +266,7 @@ export function SettingsPage() {
               AI Calling Behavior & Business Context
             </h2>
             <p className="text-xs text-zinc-500 dark:text-zinc-400">
-              Customize business name, call purpose, and bilingual Telugu-English instructions without code changes.
+              Customize business name, call purpose, and multilingual instructions without code changes.
             </p>
           </div>
           <button
@@ -297,6 +359,79 @@ export function SettingsPage() {
           />
         </div>
       </form>
+      {/* Multilingual Speech & Verification Matrix */}
+      {integrations?.audio_pipeline?.supported_languages && (
+        <div className="rounded-2xl border border-zinc-200 bg-white p-6 shadow-subtle dark:border-zinc-800 dark:bg-[#111113]">
+          <h3 className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
+            Multilingual AI Voice Support Matrix
+          </h3>
+          <p className="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400">
+            Configured languages, STT/TTS pipeline providers, and real-audio verification status.
+          </p>
+          <div className="mt-4 overflow-x-auto">
+            <table className="w-full text-left text-xs">
+              <thead>
+                <tr className="border-b border-zinc-200 text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:border-zinc-800 whitespace-nowrap">
+                  <th className="py-2 pr-4">Language</th>
+                  <th className="py-2 pr-4">STT Provider/Model</th>
+                  <th className="py-2 pr-4">STT Verified</th>
+                  <th className="py-2 pr-4">TTS Provider/Model</th>
+                  <th className="py-2 pr-4">TTS Verified</th>
+                  <th className="py-2 pr-4">Real Audio Tested</th>
+                  <th className="py-2 pr-4">Switching Tested</th>
+                  <th className="py-2 pr-4">Final Status</th>
+                  <th className="py-2">Failure Reason</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-zinc-100 dark:divide-zinc-800/80">
+                {integrations.audio_pipeline.supported_languages.map((lang) => (
+                  <tr key={lang.code}>
+                    <td className="py-2.5 pr-4 whitespace-nowrap font-medium text-zinc-900 dark:text-zinc-100">
+                      {lang.name} <span className="font-mono text-zinc-400">({lang.code})</span>
+                    </td>
+                    <td className="py-2.5 pr-4 text-zinc-500 dark:text-zinc-400">
+                      {lang.stt_provider}
+                    </td>
+                    <td className="py-2.5 pr-4 whitespace-nowrap">
+                      <span className={lang.stt_verified ? 'text-emerald-600' : 'text-zinc-500'}>
+                        {lang.stt_verified ? 'Yes' : 'No'}
+                      </span>
+                    </td>
+                    <td className="py-2.5 pr-4 text-zinc-500 dark:text-zinc-400">
+                      {lang.tts_provider}
+                    </td>
+                    <td className="py-2.5 pr-4 whitespace-nowrap">
+                      <span className={lang.tts_verified ? 'text-emerald-600' : 'text-zinc-500'}>
+                        {lang.tts_verified ? 'Yes' : 'No'}
+                      </span>
+                    </td>
+                    <td className="py-2.5 pr-4 whitespace-nowrap">
+                      {lang.real_audio_tested ? 'Yes' : 'No'}
+                    </td>
+                    <td className="py-2.5 pr-4 whitespace-nowrap">
+                      {lang.language_switching_tested ? 'Yes (Audio)' : 'Mock Only'}
+                    </td>
+                    <td className="py-2.5 pr-4 whitespace-nowrap">
+                      <span
+                        className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${
+                          lang.verified_real_audio
+                            ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300'
+                            : 'bg-amber-50 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300'
+                        }`}
+                      >
+                        {lang.final_status}
+                      </span>
+                    </td>
+                    <td className="py-2.5 text-[11px] text-zinc-500 dark:text-zinc-400">
+                      {lang.failure_reason}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

@@ -11,6 +11,7 @@ class CustomerBase(BaseModel):
     mobile_number: str = Field(min_length=7, max_length=25)
     email: Optional[EmailStr] = None
     notes: Optional[str] = Field(default=None, max_length=2000)
+    preferred_language: Optional[str] = Field(default="auto", max_length=20)
     call_consent_given: bool = True
     dnd_status: bool = False
     is_eligible_for_calls: bool = True
@@ -52,6 +53,7 @@ class CustomerUpdate(BaseModel):
     mobile_number: Optional[str] = Field(default=None, min_length=7, max_length=25)
     email: Optional[EmailStr] = None
     notes: Optional[str] = Field(default=None, max_length=2000)
+    preferred_language: Optional[str] = Field(default=None, max_length=20)
     call_consent_given: Optional[bool] = None
     dnd_status: Optional[bool] = None
     is_eligible_for_calls: Optional[bool] = None
@@ -106,6 +108,7 @@ class CustomerOut(BaseModel):
     masked_mobile_number: str
     email: Optional[str] = None
     notes: Optional[str] = None
+    preferred_language: Optional[str] = "auto"
     call_consent_given: bool
     consent_updated_at: Optional[datetime] = None
     dnd_status: bool
@@ -133,6 +136,7 @@ class CustomerOut(BaseModel):
             masked_mobile_number=mask_phone_number(customer.mobile_number),
             email=customer.email,
             notes=customer.notes,
+            preferred_language=customer.preferred_language or "auto",
             call_consent_given=customer.call_consent_given,
             consent_updated_at=customer.consent_updated_at,
             dnd_status=customer.dnd_status,

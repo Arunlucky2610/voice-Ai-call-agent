@@ -48,6 +48,11 @@ async def telephony_webhook(
                 detail="Invalid telephony webhook signature.",
             )
         signature_valid = True
+    elif settings.APP_ENV.lower() == "production":
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="EXOTEL_WEBHOOK_SECRET must be configured in production.",
+        )
     else:
         signature_valid = False
 
@@ -74,6 +79,11 @@ async def lyzr_webhook(
                 detail="Invalid Lyzr webhook signature.",
             )
         signature_valid = True
+    elif settings.APP_ENV.lower() == "production":
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="LYZR_WEBHOOK_SECRET must be configured in production.",
+        )
     else:
         signature_valid = False
 

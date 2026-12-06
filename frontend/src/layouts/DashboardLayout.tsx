@@ -65,7 +65,7 @@ export function DashboardLayout() {
               VoicePulse AI
             </p>
             <p className="text-[10px] font-medium text-zinc-500 dark:text-zinc-400">
-              Telugu & English Calling
+              Multilingual AI Calling
             </p>
           </div>
         </div>

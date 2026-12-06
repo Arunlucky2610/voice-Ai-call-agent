@@ -32,6 +32,7 @@ export interface Customer {
   masked_mobile_number: string;
   email: string | null;
   notes: string | null;
+  preferred_language: string | null;
   call_consent_given: boolean;
   consent_updated_at: string | null;
   dnd_status: boolean;
@@ -56,6 +57,7 @@ export interface CustomerCreatePayload {
   mobile_number: string;
   email?: string;
   notes?: string;
+  preferred_language?: string;
   call_consent_given: boolean;
   dnd_status: boolean;
   is_eligible_for_calls: boolean;
@@ -179,5 +181,39 @@ export interface IntegrationStatus {
       error_message: string | null;
     } | null;
     missing_requirements: string[];
+  };
+  audio_pipeline?: {
+    recommended_architecture: string;
+    fallback_architecture: string;
+    default_language_mode: string;
+    stt_provider: string;
+    tts_provider: string;
+    supported_languages: Array<{
+      code: string;
+      name: string;
+      native_name: string;
+      stt_provider: string;
+      stt_verified: boolean;
+      tts_provider: string;
+      tts_verified: boolean;
+      mock_tested: boolean;
+      real_audio_tested: boolean;
+      language_switching_tested: boolean;
+      verified_real_audio: boolean;
+      final_status: string;
+      failure_reason: string;
+    }>;
+    livekit_sip_ready: boolean;
+    exotel_ws_ready: boolean;
+  };
+  readiness?: {
+    overall_status: string;
+    real_calling_ready: boolean;
+    blocking_reasons: string[];
+    items: Array<{
+      key: string;
+      label: string;
+      status: string;
+    }>;
   };
 }

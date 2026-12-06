@@ -5,6 +5,13 @@ from app.core.config import settings
 from app.integrations.lyzr.client import LyzrClient
 from app.integrations.lyzr.voice_agent import LyzrVoiceAgentService
 from app.integrations.telephony.exotel import ExotelTelephonyProvider
+from app.integrations.telephony.exotel_media import (
+    ExotelStreamSession,
+    build_exotel_clear_frame,
+    encode_exotel_media_frames,
+)
+from app.integrations.telephony.livekit_sip import LiveKitSIPTelephonyProvider
+from app.integrations.telephony.provider import get_telephony_provider
 from app.integrations.telephony.schemas import OutboundCallRequest
 
 
@@ -129,3 +136,179 @@ async def test_exotel_provider_mocked(monkeypatch):
     assert res.provider_name == "exotel"
     assert res.provider_call_id == "exo_sid_999"
     assert res.is_mock is False
+
+
+@pytest.mark.asyncio
+async def test_livekit_sip_provider_mocked(monkeypatch):
+    class MockLKResp:
+        status_code = 200
+        headers = {"content-type": "application/json"}
+        text = "{}"
+
+        def json(self):
+            return {
+                "participant_id": "PA_cust_1",
+                "sip_call_id": "SCL_exo_123",
+            }
+
+    async def mock_post(self, url, **kwargs):
+        if "CreateSIPParticipant" in url:
+            assert kwargs["json"]["sip_trunk_id"] == "ST_exotel_in"
+            assert kwargs["json"]["sip_call_to"] == "+919876543210"
+            assert kwargs["headers"]["Authorization"].startswith("Bearer ")
+        elif "DeleteRoom" in url:
+            assert "room" in kwargs["json"]
+        return MockLKResp()
+
+    monkeypatch.setattr(httpx.AsyncClient, "post", mock_post)
+    monkeypatch.setattr(settings, "LIVEKIT_URL", "wss://example.livekit.cloud")
+    monkeypatch.setattr(settings, "LIVEKIT_API_KEY", "lk_key_123")
+    monkeypatch.setattr(settings, "LIVEKIT_API_SECRET", "lk_secret_1234567890")
+    monkeypatch.setattr(settings, "LIVEKIT_SIP_TRUNK_ID", "ST_exotel_in")
+
+    provider = LiveKitSIPTelephonyProvider()
+    res = await provider.initiate_outbound_call(
+        OutboundCallRequest(
+            call_id="call_abc",
+            customer_id="cust_1",
+            customer_name="Prasad",
+            destination_number="+919876543210",
+            business_name="Acme",
+            call_purpose="Check-in",
+            system_prompt="Be polite",
+            status_callback_url="https://example.com/api/webhooks/telephony",
+        )
+    )
+    assert res.provider_name == "livekit_sip"
+    assert res.provider_call_id == "SCL_exo_123"
+    assert res.is_mock is False
+
+    cancel_res = await provider.cancel_call("voicepulse-call_abc")
+    assert cancel_res.supported is True
+    assert cancel_res.cancelled is True
+
+
+def test_exotel_media_bridge_framing_and_vad():
+    import base64
+
+    session = ExotelStreamSession(call_id="call_1")
+    session.handle_start(
+        {
+            "event": "start",
+            "stream_sid": "MZ_stream_1",
+            "start": {
+                "call_sid": "CA_1",
+                "media_format": {"sample_rate": "16000"},
+            },
+        }
+    )
+    assert session.stream_sid == "MZ_stream_1"
+    assert session.sample_rate == 16000
+
+    # Non-zero 16-bit LE PCM samples -> triggers speech frame counter
+    pcm = (b"\x00\x10" * 1600)
+    decoded = session.handle_media(
+        {"event": "media", "media": {"payload": base64.b64encode(pcm).decode("ascii")}}
+    )
+    assert len(decoded) == 3200
+    assert session.inbound_bytes == 3200
+    assert session.speech_frames_detected == 1
+
+    # Outbound framing aligns to 320-byte multiples
+    frames = encode_exotel_media_frames("MZ_stream_1", b"\x01\x02" * 2000)
+    assert len(frames) == 1
+    out_bytes = base64.b64decode(frames[0]["media"]["payload"])
+    assert len(out_bytes) % 320 == 0
+
+    clear_msg = build_exotel_clear_frame("MZ_stream_1")
+    assert clear_msg == {"event": "clear", "stream_sid": "MZ_stream_1"}
+
+
+def test_live_providers_blocked_when_allow_live_calls_false(monkeypatch):
+    from fastapi import HTTPException
+
+    monkeypatch.setattr(settings, "ALLOW_LIVE_CALLS", False)
+    assert get_telephony_provider("mock").is_mock is True
+
+    for live_mode in ("exotel", "livekit_sip"):
+        with pytest.raises(HTTPException) as exc:
+            get_telephony_provider(live_mode)
+        assert exc.value.status_code == 400
+
+
+@pytest.mark.asyncio
+async def test_read_only_health_checks_mocked(monkeypatch):
+    class MockResp:
+        def __init__(self, status_code, payload):
+            self.status_code = status_code
+            self._payload = payload
+            self.text = "{}"
+
+        def json(self):
+            return self._payload
+
+    async def mock_get(self, url, **kwargs):
+        return MockResp(200, {"Account": {"Sid": "acc_123"}})
+
+    async def mock_post(self, url, **kwargs):
+        if "ListRooms" in url:
+            return MockResp(200, {"rooms": []})
+        if "ListSIPOutboundTrunk" in url:
+            return MockResp(200, {"items": [{"sip_trunk_id": "ST_exotel_in"}]})
+        return MockResp(200, {})
+
+    monkeypatch.setattr(httpx.AsyncClient, "get", mock_get)
+    monkeypatch.setattr(httpx.AsyncClient, "post", mock_post)
+
+    monkeypatch.setattr(settings, "EXOTEL_ACCOUNT_SID", "acc_123")
+    monkeypatch.setattr(settings, "EXOTEL_API_KEY", "key_123")
+    monkeypatch.setattr(settings, "EXOTEL_API_TOKEN", "tok_123")
+    monkeypatch.setattr(settings, "EXOTEL_CALLER_ID", "0401234567")
+
+    exo_res = await ExotelTelephonyProvider().check_account_connectivity()
+    assert exo_res["connected"] is True
+    assert exo_res["status"] == "Connected"
+
+    monkeypatch.setattr(settings, "LIVEKIT_URL", "wss://example.livekit.cloud")
+    monkeypatch.setattr(settings, "LIVEKIT_API_KEY", "lk_key")
+    monkeypatch.setattr(settings, "LIVEKIT_API_SECRET", "lk_secret")
+    monkeypatch.setattr(settings, "LIVEKIT_SIP_TRUNK_ID", "ST_exotel_in")
+
+    lk_res = await LiveKitSIPTelephonyProvider().check_connectivity()
+    assert lk_res["livekit_connected"] is True
+    assert lk_res["sip_trunk_verified"] is True
+
+
+def test_call_timeout_cleanup_and_readiness_panel(client, auth_headers, db_session):
+    from datetime import datetime, timedelta, timezone
+    from app.models.call import Call, CallStatus
+    from app.models.customer import Customer
+    from app.services.call_service import cleanup_timed_out_calls
+
+    cust = Customer(first_name="TimeoutUser", mobile_number="+919876599999")
+    db_session.add(cust)
+    db_session.flush()
+
+    stale_call = Call(
+        customer_id=cust.id,
+        provider_name="exotel",
+        provider_call_id="exo_stale_1",
+        is_mock=False,
+        status=CallStatus.RINGING.value,
+        created_at=datetime.now(timezone.utc) - timedelta(hours=2),
+    )
+    db_session.add(stale_call)
+    db_session.commit()
+
+    updated_count = cleanup_timed_out_calls(db_session)
+    assert updated_count == 1
+    db_session.refresh(stale_call)
+    assert stale_call.status == CallStatus.FAILED.value
+    assert "timed out" in stale_call.error_message.lower()
+
+    integ = client.get("/api/settings/integrations", headers=auth_headers)
+    assert integ.status_code == 200
+    readiness = integ.json()["readiness"]
+    assert len(readiness["items"]) == 12
+    assert readiness["real_calling_ready"] is False
+    assert len(readiness["blocking_reasons"]) >= 1

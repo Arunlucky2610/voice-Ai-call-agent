@@ -23,6 +23,7 @@ export function CustomerFormModal({
   const [mobileNumber, setMobileNumber] = useState('');
   const [email, setEmail] = useState('');
   const [notes, setNotes] = useState('');
+  const [preferredLanguage, setPreferredLanguage] = useState('auto');
   const [consentGiven, setConsentGiven] = useState(true);
   const [dndStatus, setDndStatus] = useState(false);
   const [isEligible, setIsEligible] = useState(true);
@@ -33,6 +34,7 @@ export function CustomerFormModal({
       setMobileNumber(initialCustomer.mobile_number);
       setEmail(initialCustomer.email || '');
       setNotes(initialCustomer.notes || '');
+      setPreferredLanguage(initialCustomer.preferred_language || 'auto');
       setConsentGiven(initialCustomer.call_consent_given);
       setDndStatus(initialCustomer.dnd_status);
       setIsEligible(initialCustomer.is_eligible_for_calls);
@@ -41,6 +43,7 @@ export function CustomerFormModal({
       setMobileNumber('');
       setEmail('');
       setNotes('');
+      setPreferredLanguage('auto');
       setConsentGiven(true);
       setDndStatus(false);
       setIsEligible(true);
@@ -56,6 +59,7 @@ export function CustomerFormModal({
       mobile_number: mobileNumber.trim(),
       email: email.trim() || undefined,
       notes: notes.trim() || undefined,
+      preferred_language: preferredLanguage,
       call_consent_given: consentGiven,
       dnd_status: dndStatus,
       is_eligible_for_calls: isEligible,
@@ -119,17 +123,38 @@ export function CustomerFormModal({
             </div>
           </div>
 
-          <div>
-            <label className="block text-xs font-medium text-zinc-700 dark:text-zinc-300">
-              Email (Optional)
-            </label>
-            <input
-              type="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              placeholder="customer@example.com"
-              className="mt-1 w-full rounded-lg border border-zinc-200 bg-white px-3 py-2 text-sm text-zinc-900 outline-none focus:border-indigo-500 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-100"
-            />
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div>
+              <label className="block text-xs font-medium text-zinc-700 dark:text-zinc-300">
+                Email (Optional)
+              </label>
+              <input
+                type="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="customer@example.com"
+                className="mt-1 w-full rounded-lg border border-zinc-200 bg-white px-3 py-2 text-sm text-zinc-900 outline-none focus:border-indigo-500 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-100"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-medium text-zinc-700 dark:text-zinc-300">
+                Preferred Language
+              </label>
+              <select
+                value={preferredLanguage}
+                onChange={(e) => setPreferredLanguage(e.target.value)}
+                className="mt-1 w-full rounded-lg border border-zinc-200 bg-white px-3 py-2 text-sm text-zinc-900 outline-none focus:border-indigo-500 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-100"
+              >
+                <option value="auto">Auto-detect (Multilingual)</option>
+                <option value="te-IN">Telugu (te-IN)</option>
+                <option value="en-IN">English (en-IN)</option>
+                <option value="hi-IN">Hindi (hi-IN)</option>
+                <option value="ta-IN">Tamil (ta-IN)</option>
+                <option value="kn-IN">Kannada (kn-IN)</option>
+                <option value="ml-IN">Malayalam (ml-IN)</option>
+              </select>
+            </div>
           </div>
 
           <div>

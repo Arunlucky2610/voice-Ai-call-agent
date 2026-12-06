@@ -141,6 +141,7 @@ def create_customer(
         mobile_number=payload.mobile_number,
         email=payload.email,
         notes=payload.notes,
+        preferred_language=payload.preferred_language or "auto",
         call_consent_given=payload.call_consent_given,
         consent_updated_at=now,
         dnd_status=payload.dnd_status,

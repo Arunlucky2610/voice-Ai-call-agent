@@ -3,6 +3,7 @@ import logging
 from typing import Optional
 
 from app.core.config import settings
+from app.core.languages import SUPPORTED_LANGUAGES, resolve_turn_language
 from app.integrations.lyzr.client import LyzrClient
 from app.integrations.lyzr.schemas import (
     LyzrAgentStatus,
@@ -32,15 +33,27 @@ class LyzrVoiceAgentService:
         business_name: str,
         call_purpose: str,
         base_prompt: str,
-        language_hint: str = "te-IN / en-IN",
+        language_hint: str = "auto",
+        customer_preferred_language: Optional[str] = None,
+        active_language: Optional[str] = None,
     ) -> str:
+        supported = ", ".join(
+            f"{p.name} ({p.code})" for p in SUPPORTED_LANGUAGES.values()
+        )
+        pref = customer_preferred_language or language_hint or "auto"
+        current_lang = active_language or (pref if pref != "auto" else "auto-detect")
         return (
             f"{base_prompt.strip()}\n\n"
             f"--- CALL CONTEXT ---\n"
             f"Business Name: {business_name}\n"
             f"Call Purpose: {call_purpose}\n"
             f"Customer Name: {customer_name}\n"
-            f"Supported Languages: {language_hint} (Natural Telugu, English, and Telugu-English code switching)\n"
+            f"Supported Languages: {supported}\n"
+            f"Customer Language Preference: {pref}\n"
+            f"Current Active Language: {current_lang}\n"
+            f"Language Behavior: Automatically detect the customer's spoken language, respond in the same language, "
+            f"support seamless mid-call switching (e.g., Telugu -> English -> Hindi) while preserving context, "
+            f"and if uncertain about the language, politely ask the customer which language they prefer.\n"
             f"Remember: You are speaking directly to the customer ({customer_name}), not to an administrator."
         )
 
@@ -65,6 +78,8 @@ class LyzrVoiceAgentService:
         call_purpose: str,
         base_prompt: str,
         agent_id_override: Optional[str] = None,
+        current_language: Optional[str] = None,
+        customer_preferred_language: Optional[str] = None,
     ) -> LyzrChatResponse:
         agent_id = (agent_id_override or settings.LYZR_AGENT_ID or "").strip()
         if not settings.LYZR_API_KEY or not agent_id:
@@ -73,10 +88,23 @@ class LyzrVoiceAgentService:
                 error_message="Lyzr AI is not configured (LYZR_API_KEY / LYZR_AGENT_ID missing).",
             )
 
+        lang_resolution = resolve_turn_language(
+            utterance=customer_utterance,
+            current_language=current_language,
+            customer_preferred_language=customer_preferred_language,
+        )
+        active_lang = lang_resolution["active_language"]
+        uncertain_note = (
+            "\n[Note: Spoken language detection is uncertain; politely ask the customer which language they prefer.]"
+            if lang_resolution["uncertain"]
+            else ""
+        )
+
         user_id = settings.LYZR_USER_ID or settings.DEFAULT_ADMIN_EMAIL
         prompt_message = (
             f"[System Instructions]\n"
-            f"{self.build_call_instructions(customer_name=customer_name, business_name=business_name, call_purpose=call_purpose, base_prompt=base_prompt)}\n\n"
+            f"{self.build_call_instructions(customer_name=customer_name, business_name=business_name, call_purpose=call_purpose, base_prompt=base_prompt, customer_preferred_language=customer_preferred_language, active_language=str(active_lang) if active_lang else None)}"
+            f"{uncertain_note}\n\n"
             f"[Customer said]\n{customer_utterance}"
         )
         return await self.client.inference_chat(

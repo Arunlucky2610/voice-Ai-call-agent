@@ -142,3 +142,36 @@ class ExotelTelephonyProvider(TelephonyProvider):
         except Exception:
             logger.warning("Failed to fetch Exotel call details for %s", provider_call_id)
         return None
+
+    async def check_account_connectivity(self) -> dict:
+        """
+        Safe read-only Exotel account verification (GET /v1/Accounts/{AccountSid}.json).
+        Never places any phone call.
+        """
+        if not settings.is_exotel_configured:
+            return {
+                "connected": False,
+                "status": "Missing Credentials",
+                "error_message": "EXOTEL_ACCOUNT_SID, EXOTEL_API_KEY, EXOTEL_API_TOKEN, or EXOTEL_CALLER_ID is missing.",
+            }
+        url = f"{self.base_url}.json"
+        try:
+            async with httpx.AsyncClient(timeout=12.0) as client:
+                resp = await client.get(url, auth=(self.api_key, self.api_token))
+            if resp.status_code == 200:
+                return {
+                    "connected": True,
+                    "status": "Connected",
+                    "error_message": None,
+                }
+            return {
+                "connected": False,
+                "status": "Failed",
+                "error_message": f"Exotel API returned HTTP {resp.status_code}",
+            }
+        except Exception as exc:
+            return {
+                "connected": False,
+                "status": "Failed",
+                "error_message": f"Unable to reach Exotel API: {exc}",
+            }

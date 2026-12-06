@@ -225,3 +225,108 @@ def test_local_only_asterisk_test_endpoint_blocks_external_numbers(client, auth_
     assert ok.status_code == 200
     assert ok.json()["initiated"] is True
     assert ok.json()["channel_id"] == "local-test-chan-1"
+
+
+@pytest.mark.asyncio
+async def test_rtp_echo_server_and_packet_parser():
+    import asyncio
+    import socket
+    import struct
+    from app.integrations.telephony.rtp_bridge import RtpEchoBridgeServer, parse_rtp_packet
+
+    # Build a valid 12-byte RTP header (version=2, pt=118/slin16, seq=42, ts=320, ssrc=999) + 320-byte PCM
+    header = struct.pack("!BBHII", 0x80, 118, 42, 320, 999)
+    pcm = b"\x01\x02" * 160
+    pkt = header + pcm
+
+    parsed = parse_rtp_packet(pkt)
+    assert parsed is not None
+    assert parsed.version == 2
+    assert parsed.payload_type == 118
+    assert parsed.sequence_number == 42
+    assert parsed.payload == pcm
+
+    srv = RtpEchoBridgeServer(listen_host="127.0.0.1", listen_port=0)
+    await srv.start()
+    try:
+        sock = srv._transport.get_extra_info("sockname")
+        port = sock[1]
+
+        client_sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        client_sock.settimeout(2.0)
+        client_sock.sendto(pkt, ("127.0.0.1", port))
+        await asyncio.sleep(0.05)
+        echoed, _ = client_sock.recvfrom(2048)
+        client_sock.close()
+
+        assert echoed == pkt
+        assert srv.packets_received == 1
+        assert srv.packets_sent == 1
+    finally:
+        srv.stop()
+
+
+@pytest.mark.asyncio
+async def test_ari_stasis_bridge_lifecycle_mocked(monkeypatch):
+    from app.integrations.telephony.asterisk_ari_listener import AsteriskAriEventManager
+
+    calls_made = []
+
+    class MockResp:
+        def __init__(self, payload):
+            self._payload = payload
+
+        def raise_for_status(self):
+            pass
+
+        def json(self):
+            return self._payload
+
+    async def mock_post(self, url, **kwargs):
+        calls_made.append(("POST", url, kwargs.get("params")))
+        if url.endswith("/bridges"):
+            return MockResp({"id": "bridge-1"})
+        if url.endswith("/channels/externalMedia"):
+            return MockResp({"id": "ext-rtp-1"})
+        return MockResp({})
+
+    async def mock_delete(self, url, **kwargs):
+        calls_made.append(("DELETE", url, None))
+        return MockResp({})
+
+    monkeypatch.setattr(httpx.AsyncClient, "post", mock_post)
+    monkeypatch.setattr(httpx.AsyncClient, "delete", mock_delete)
+    monkeypatch.setattr(settings, "ASTERISK_ARI_URL", "http://127.0.0.1:8088/ari")
+    monkeypatch.setattr(settings, "ASTERISK_ARI_USERNAME", "voicepulse")
+    monkeypatch.setattr(settings, "ASTERISK_ARI_PASSWORD", "secret")
+    monkeypatch.setattr(settings, "ASTERISK_APP_NAME", "voicepulse")
+
+    mgr = AsteriskAriEventManager()
+
+    # UnicastRTP channel entering Stasis should be ignored
+    await mgr.handle_event(
+        {"type": "StasisStart", "channel": {"id": "ext-rtp-1", "name": "UnicastRTP/127.0.0.1:40000"}}
+    )
+    assert len(mgr.active_bridges) == 0
+
+    # PJSIP/1001 entering Stasis should create mixing bridge + externalMedia
+    await mgr.handle_event(
+        {"type": "StasisStart", "channel": {"id": "pjsip-1001-1", "name": "PJSIP/1001-0001"}}
+    )
+    assert "pjsip-1001-1" in mgr.active_bridges
+    assert any(c[0] == "POST" and c[1].endswith("/bridges") for c in calls_made)
+    assert any(c[0] == "POST" and c[1].endswith("/channels/externalMedia") for c in calls_made)
+
+    # StasisEnd cleans up bridge and externalMedia channel
+    await mgr.handle_event({"type": "StasisEnd", "channel": {"id": "pjsip-1001-1"}})
+    assert "pjsip-1001-1" not in mgr.active_bridges
+    assert any(c[0] == "DELETE" and c[1].endswith("/channels/ext-rtp-1") for c in calls_made)
+    assert any(c[0] == "DELETE" and c[1].endswith("/bridges/bridge-1") for c in calls_made)
+
+
+def test_rtp_stats_endpoint(client, auth_headers):
+    res = client.get("/api/settings/asterisk/rtp-stats", headers=auth_headers)
+    assert res.status_code == 200
+    body = res.json()
+    assert "ari_ws_connected" in body
+    assert "rtp" in body

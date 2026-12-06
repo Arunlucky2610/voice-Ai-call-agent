@@ -45,6 +45,9 @@ class Settings(BaseSettings):
     ASTERISK_SIP_ENDPOINT: str = ""
     ASTERISK_APP_NAME: str = "voicepulse"
     ASTERISK_WEBHOOK_SECRET: str = ""
+    ASTERISK_RTP_LISTEN_HOST: str = "0.0.0.0"
+    ASTERISK_RTP_LISTEN_PORT: int = 40000
+    ASTERISK_EXTERNAL_MEDIA_HOST: str = "192.168.65.254:40000"
 
     # Exotel
     EXOTEL_ACCOUNT_SID: str = ""

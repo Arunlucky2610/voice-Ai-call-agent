@@ -2,6 +2,9 @@
 type=transport
 protocol=udp
 bind=0.0.0.0:5060
+external_media_address=127.0.0.1
+external_signaling_address=127.0.0.1
+local_net=127.0.0.1/32
 
 ; Local SIP Softphone 1001 (Linphone / Zoiper)
 [1001]
@@ -14,6 +17,8 @@ aors=1001
 rtp_symmetric=yes
 force_rport=yes
 rewrite_contact=yes
+direct_media=no
+media_address=127.0.0.1
 
 [1001-auth]
 type=auth
@@ -36,6 +41,8 @@ aors=1002
 rtp_symmetric=yes
 force_rport=yes
 rewrite_contact=yes
+direct_media=no
+media_address=127.0.0.1
 
 [1002-auth]
 type=auth

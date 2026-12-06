@@ -1,5 +1,6 @@
 from contextlib import asynccontextmanager
 import logging
+import os
 
 from fastapi import FastAPI, Request, status
 from fastapi.exceptions import RequestValidationError
@@ -10,6 +11,8 @@ from app.api.routes import auth, calls, customers, dashboard, media_ws, settings
 from app.core.config import settings
 from app.core.logging import setup_logging
 from app.database.session import SessionLocal
+from app.integrations.telephony.asterisk_ari_listener import ari_event_manager
+from app.integrations.telephony.rtp_bridge import rtp_echo_server
 from app.services.seed_service import ensure_default_admin_and_agent
 
 setup_logging(debug=settings.DEBUG)
@@ -25,7 +28,21 @@ async def lifespan(app: FastAPI):
         logger.exception("Failed during startup initialization")
     finally:
         db.close()
+
+    if not os.getenv("PYTEST_CURRENT_TEST"):
+        try:
+            rtp_echo_server.listen_host = settings.ASTERISK_RTP_LISTEN_HOST
+            rtp_echo_server.listen_port = settings.ASTERISK_RTP_LISTEN_PORT
+            await rtp_echo_server.start()
+            await ari_event_manager.start()
+        except Exception:
+            logger.exception("Failed to start local RTP echo server / ARI listener")
+
     yield
+
+    if not os.getenv("PYTEST_CURRENT_TEST"):
+        await ari_event_manager.stop()
+        rtp_echo_server.stop()
 
 
 app = FastAPI(

@@ -219,10 +219,12 @@ class AsteriskTelephonyProvider(TelephonyProvider):
                 "error_message": f"Unable to reach Asterisk ARI: {exc}",
             }
 
-    async def originate_local_extension(self, extension: str) -> Dict[str, Any]:
+    async def originate_local_extension(self, extension: str, mode: str = "echo") -> Dict[str, Any]:
         """
         Strictly sandboxed local-only test origination for internal extensions ('1001', '1002').
         Cannot dial external PSTN or mobile numbers.
+        - mode='echo': originates into Stasis app (`ASTERISK_APP_NAME`) so ARI bridges to UDP RTP echo.
+        - mode='dialplan': originates via `voicepulse-local` dialplan.
         """
         allowed = {"1001", "1002"}
         ext = (extension or "").strip()
@@ -234,20 +236,30 @@ class AsteriskTelephonyProvider(TelephonyProvider):
             return {
                 "initiated": False,
                 "extension": ext,
+                "mode": mode,
                 "channel_id": None,
                 "status_code": 400,
                 "detail": "ASTERISK_ARI_URL, ASTERISK_ARI_USERNAME, or ASTERISK_ARI_PASSWORD is missing.",
             }
 
         url = f"{self.ari_url}/channels"
-        params = {
-            "endpoint": f"PJSIP/{ext}",
-            "context": "voicepulse-local",
-            "extension": ext,
-            "priority": 1,
-            "callerId": "VoicePulse-Test <1000>",
-            "timeout": 20,
-        }
+        if mode == "echo":
+            params: Dict[str, Any] = {
+                "endpoint": f"PJSIP/{ext}",
+                "app": self.app_name,
+                "appArgs": "local_echo",
+                "callerId": "VoicePulse-Echo <1000>",
+                "timeout": 20,
+            }
+        else:
+            params = {
+                "endpoint": f"PJSIP/{ext}",
+                "context": "voicepulse-local",
+                "extension": ext,
+                "priority": 1,
+                "callerId": "VoicePulse-Test <1000>",
+                "timeout": 20,
+            }
         try:
             async with httpx.AsyncClient(timeout=10.0) as client:
                 resp = await client.post(url, params=params, auth=self._auth())
@@ -260,6 +272,7 @@ class AsteriskTelephonyProvider(TelephonyProvider):
                 return {
                     "initiated": False,
                     "extension": ext,
+                    "mode": mode,
                     "channel_id": None,
                     "status_code": resp.status_code,
                     "detail": f"Asterisk ARI returned HTTP {resp.status_code}: {data}",
@@ -267,14 +280,20 @@ class AsteriskTelephonyProvider(TelephonyProvider):
             return {
                 "initiated": True,
                 "extension": ext,
+                "mode": mode,
                 "channel_id": data.get("id") if isinstance(data, dict) else None,
                 "status_code": resp.status_code,
-                "detail": "Local extension call originated via Asterisk ARI.",
+                "detail": (
+                    "Local echo test originated into Stasis app."
+                    if mode == "echo"
+                    else "Local extension call originated via Asterisk ARI."
+                ),
             }
         except Exception as exc:
             return {
                 "initiated": False,
                 "extension": ext,
+                "mode": mode,
                 "channel_id": None,
                 "status_code": 503,
                 "detail": f"Failed to contact Asterisk ARI: {exc}",

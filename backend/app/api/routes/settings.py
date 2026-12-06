@@ -8,8 +8,10 @@ from app.core.languages import list_supported_languages
 from app.database.session import get_db
 from app.integrations.lyzr.voice_agent import lyzr_voice_service
 from app.integrations.telephony.asterisk import AsteriskTelephonyProvider
+from app.integrations.telephony.asterisk_ari_listener import ari_event_manager
 from app.integrations.telephony.exotel import ExotelTelephonyProvider
 from app.integrations.telephony.livekit_sip import LiveKitSIPTelephonyProvider
+from app.integrations.telephony.rtp_bridge import rtp_echo_server
 from app.models.admin_user import AdminUser
 from app.schemas.agent_config import AgentConfigOut, AgentConfigUpdate
 from app.services.call_service import _get_active_agent_config
@@ -28,6 +30,7 @@ def get_active_agent_config(
 
 class LocalExtensionTestRequest(BaseModel):
     extension: str
+    mode: str = "echo"
 
 
 @router.post("/asterisk/local-test-call")
@@ -40,7 +43,10 @@ async def trigger_local_asterisk_test_call(
     even while ALLOW_LIVE_CALLS=false. External phone numbers are strictly rejected.
     """
     try:
-        result = await AsteriskTelephonyProvider().originate_local_extension(payload.extension)
+        result = await AsteriskTelephonyProvider().originate_local_extension(
+            payload.extension,
+            mode=payload.mode,
+        )
     except ValueError as exc:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
@@ -50,6 +56,17 @@ async def trigger_local_asterisk_test_call(
     if not result["initiated"] and result["status_code"] == 400:
         raise HTTPException(status_code=400, detail=result["detail"])
     return result
+
+
+@router.get("/asterisk/rtp-stats")
+def get_asterisk_rtp_stats(
+    _: AdminUser = Depends(get_current_admin),
+) -> dict:
+    return {
+        "ari_ws_connected": ari_event_manager.connected,
+        "active_bridges": len(ari_event_manager.active_bridges),
+        "rtp": rtp_echo_server.stats(),
+    }
 
 
 @router.put("/agent", response_model=AgentConfigOut)
@@ -68,6 +85,7 @@ def update_active_agent_config(
 
 class LocalExtensionTestRequest(BaseModel):
     extension: str
+    mode: str = "echo"
 
 
 @router.post("/asterisk/local-test-call")
@@ -80,7 +98,10 @@ async def trigger_local_asterisk_test_call(
     even while ALLOW_LIVE_CALLS=false. External phone numbers are strictly rejected.
     """
     try:
-        result = await AsteriskTelephonyProvider().originate_local_extension(payload.extension)
+        result = await AsteriskTelephonyProvider().originate_local_extension(
+            payload.extension,
+            mode=payload.mode,
+        )
     except ValueError as exc:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
@@ -90,6 +111,17 @@ async def trigger_local_asterisk_test_call(
     if not result["initiated"] and result["status_code"] == 400:
         raise HTTPException(status_code=400, detail=result["detail"])
     return result
+
+
+@router.get("/asterisk/rtp-stats")
+def get_asterisk_rtp_stats(
+    _: AdminUser = Depends(get_current_admin),
+) -> dict:
+    return {
+        "ari_ws_connected": ari_event_manager.connected,
+        "active_bridges": len(ari_event_manager.active_bridges),
+        "rtp": rtp_echo_server.stats(),
+    }
 
 
 @router.get("/integrations")

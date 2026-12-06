@@ -224,6 +224,7 @@ class AsteriskTelephonyProvider(TelephonyProvider):
         Strictly sandboxed local-only test origination for internal extensions ('1001', '1002').
         Cannot dial external PSTN or mobile numbers.
         - mode='echo': originates into Stasis app (`ASTERISK_APP_NAME`) so ARI bridges to UDP RTP echo.
+        - mode='ai_voice': originates into Stasis app with `appArgs=ai_voice` for live AI voice loop.
         - mode='dialplan': originates via `voicepulse-local` dialplan.
         """
         allowed = {"1001", "1002"}
@@ -243,12 +244,14 @@ class AsteriskTelephonyProvider(TelephonyProvider):
             }
 
         url = f"{self.ari_url}/channels"
-        if mode == "echo":
+        if mode in ("echo", "ai_voice"):
+            app_args = "ai_voice" if mode == "ai_voice" else "local_echo"
+            caller_id = "VoicePulse-AI <1000>" if mode == "ai_voice" else "VoicePulse-Echo <1000>"
             params: Dict[str, Any] = {
                 "endpoint": f"PJSIP/{ext}",
                 "app": self.app_name,
-                "appArgs": "local_echo",
-                "callerId": "VoicePulse-Echo <1000>",
+                "appArgs": app_args,
+                "callerId": caller_id,
                 "timeout": 20,
             }
         else:

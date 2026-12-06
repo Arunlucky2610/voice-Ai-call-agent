@@ -84,6 +84,13 @@ class Settings(BaseSettings):
     MULTILINGUAL_STT_PROVIDER: str = "sarvam"
     MULTILINGUAL_TTS_PROVIDER: str = "sarvam"
 
+    # Local Speech & Hybrid AI Voice Pipeline (Phase 13.2)
+    AI_VOICE_PROVIDER: str = "auto"  # auto | lyzr | local
+    OLLAMA_BASE_URL: str = "http://127.0.0.1:11434"
+    OLLAMA_MODEL: str = "llama3.2:3b"
+    PIPER_MODEL_PATH: str = "models/piper/en_US-lessac-medium.onnx"
+    WHISPER_MODEL_SIZE: str = "base"
+
     @property
     def cors_origins_list(self) -> List[str]:
         return [origin.strip() for origin in self.CORS_ORIGINS.split(",") if origin.strip()]

@@ -17,6 +17,7 @@ import { formatDateTime, formatDuration } from '@/lib/utils';
 import { CallModeBadge, CallStatusBadge } from '@/components/StatusBadge';
 import { EmptyState } from '@/components/EmptyState';
 import { CallConfirmModal } from '@/components/CallConfirmModal';
+import { ContactsCallingWorkspace } from '@/components/ContactsCallingWorkspace';
 import type { Customer } from '@/types';
 
 export function DashboardPage() {
@@ -132,6 +133,9 @@ export function DashboardPage() {
           </Link>
         </div>
       </div>
+
+      {/* Contacts & AI Voice Calling Workspace */}
+      <ContactsCallingWorkspace />
 
       {/* Stats Grid */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5">

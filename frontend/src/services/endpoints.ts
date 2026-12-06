@@ -106,3 +106,43 @@ export const settingsService = {
   getIntegrations: (verifyLyzr = false) =>
     apiRequest<IntegrationStatus>(`/settings/integrations?verify_lyzr=${verifyLyzr}`),
 };
+
+export interface AsteriskRtpStatsResponse {
+  ari_ws_connected: boolean;
+  active_bridges: number;
+  rtp: {
+    listening: boolean;
+    listen_host: string;
+    listen_port: number;
+    echo_enabled: boolean;
+    mode: string;
+    lyzr_configured: boolean;
+    turns_completed: number;
+    lyzr_calls_made: number;
+    last_transcript: string | null;
+    last_ai_reply: string | null;
+    packets_received: number;
+    packets_sent: number;
+    bytes_received: number;
+    last_peer: string | null;
+    last_payload_type: number | null;
+  };
+}
+
+export interface LocalTestCallResponse {
+  initiated: boolean;
+  extension: string;
+  mode: string;
+  channel_id: string | null;
+  status_code: number;
+  detail: string;
+}
+
+export const asteriskService = {
+  triggerLocalTestCall: (extension: string, mode: 'ai_voice' | 'echo' = 'ai_voice') =>
+    apiRequest<LocalTestCallResponse>('/settings/asterisk/local-test-call', {
+      method: 'POST',
+      body: JSON.stringify({ extension, mode }),
+    }),
+  getRtpStats: () => apiRequest<AsteriskRtpStatsResponse>('/settings/asterisk/rtp-stats'),
+};

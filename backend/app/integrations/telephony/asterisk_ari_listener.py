@@ -95,11 +95,20 @@ class AsteriskAriEventManager:
                 return
             if not channel_id or channel_id in self.active_bridges:
                 return
+            args = event.get("args") or []
+            mode = "ai_voice" if "ai_voice" in args else "echo"
+            from app.integrations.telephony.rtp_bridge import rtp_echo_server
+
+            rtp_echo_server.configure_session(mode=mode, call_id=channel_id)
             await self._attach_external_media_bridge(channel_id, channel_name)
 
         elif ev_type in ("StasisEnd", "ChannelDestroyed"):
             if channel_id in self.active_bridges:
                 await self._cleanup_bridge(channel_id)
+                if not self.active_bridges:
+                    from app.integrations.telephony.rtp_bridge import rtp_echo_server
+
+                    rtp_echo_server.end_session()
 
     async def _attach_external_media_bridge(self, channel_id: str, channel_name: str) -> None:
         ari_url = settings.ASTERISK_ARI_URL.strip().rstrip("/")

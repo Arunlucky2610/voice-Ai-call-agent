@@ -181,3 +181,47 @@ def test_asterisk_ari_webhook_lifecycle_and_signature(client, auth_headers, db_s
         assert r2.json()["call_status"] == "Completed"
     finally:
         settings.ASTERISK_WEBHOOK_SECRET = old_secret
+
+
+def test_local_only_asterisk_test_endpoint_blocks_external_numbers(client, auth_headers, monkeypatch):
+    # External / Indian mobile numbers MUST be rejected
+    bad = client.post(
+        "/api/settings/asterisk/local-test-call",
+        headers=auth_headers,
+        json={"extension": "+919876543210"},
+    )
+    assert bad.status_code == 400
+    assert "only permits internal extensions" in bad.json()["detail"]
+
+    bad2 = client.post(
+        "/api/settings/asterisk/local-test-call",
+        headers=auth_headers,
+        json={"extension": "9999"},
+    )
+    assert bad2.status_code == 400
+
+    # Allowed internal extension 1001 with mocked ARI response
+    class MockARI:
+        status_code = 200
+        headers = {"content-type": "application/json"}
+
+        def json(self):
+            return {"id": "local-test-chan-1"}
+
+    async def mock_post(self, url, **kwargs):
+        assert kwargs["params"]["endpoint"] == "PJSIP/1001"
+        return MockARI()
+
+    monkeypatch.setattr(httpx.AsyncClient, "post", mock_post)
+    monkeypatch.setattr(settings, "ASTERISK_ARI_URL", "http://127.0.0.1:8088/ari")
+    monkeypatch.setattr(settings, "ASTERISK_ARI_USERNAME", "voicepulse")
+    monkeypatch.setattr(settings, "ASTERISK_ARI_PASSWORD", "secret")
+
+    ok = client.post(
+        "/api/settings/asterisk/local-test-call",
+        headers=auth_headers,
+        json={"extension": "1001"},
+    )
+    assert ok.status_code == 200
+    assert ok.json()["initiated"] is True
+    assert ok.json()["channel_id"] == "local-test-chan-1"

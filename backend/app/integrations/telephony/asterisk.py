@@ -218,3 +218,64 @@ class AsteriskTelephonyProvider(TelephonyProvider):
                 "version": None,
                 "error_message": f"Unable to reach Asterisk ARI: {exc}",
             }
+
+    async def originate_local_extension(self, extension: str) -> Dict[str, Any]:
+        """
+        Strictly sandboxed local-only test origination for internal extensions ('1001', '1002').
+        Cannot dial external PSTN or mobile numbers.
+        """
+        allowed = {"1001", "1002"}
+        ext = (extension or "").strip()
+        if ext not in allowed:
+            raise ValueError(
+                f"Local test mode only permits internal extensions {sorted(allowed)}; '{ext}' is blocked."
+            )
+        if not self.ari_url or not self.username or not self.password:
+            return {
+                "initiated": False,
+                "extension": ext,
+                "channel_id": None,
+                "status_code": 400,
+                "detail": "ASTERISK_ARI_URL, ASTERISK_ARI_USERNAME, or ASTERISK_ARI_PASSWORD is missing.",
+            }
+
+        url = f"{self.ari_url}/channels"
+        params = {
+            "endpoint": f"PJSIP/{ext}",
+            "context": "voicepulse-local",
+            "extension": ext,
+            "priority": 1,
+            "callerId": "VoicePulse-Test <1000>",
+            "timeout": 20,
+        }
+        try:
+            async with httpx.AsyncClient(timeout=10.0) as client:
+                resp = await client.post(url, params=params, auth=self._auth())
+            data = (
+                resp.json()
+                if resp.headers.get("content-type", "").startswith("application/json")
+                else {"raw": resp.text}
+            )
+            if resp.status_code >= 400:
+                return {
+                    "initiated": False,
+                    "extension": ext,
+                    "channel_id": None,
+                    "status_code": resp.status_code,
+                    "detail": f"Asterisk ARI returned HTTP {resp.status_code}: {data}",
+                }
+            return {
+                "initiated": True,
+                "extension": ext,
+                "channel_id": data.get("id") if isinstance(data, dict) else None,
+                "status_code": resp.status_code,
+                "detail": "Local extension call originated via Asterisk ARI.",
+            }
+        except Exception as exc:
+            return {
+                "initiated": False,
+                "extension": ext,
+                "channel_id": None,
+                "status_code": 503,
+                "detail": f"Failed to contact Asterisk ARI: {exc}",
+            }

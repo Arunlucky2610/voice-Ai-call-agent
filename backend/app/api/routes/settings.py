@@ -1,4 +1,5 @@
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, HTTPException, status
+from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_admin
@@ -25,6 +26,32 @@ def get_active_agent_config(
     return AgentConfigOut.model_validate(cfg)
 
 
+class LocalExtensionTestRequest(BaseModel):
+    extension: str
+
+
+@router.post("/asterisk/local-test-call")
+async def trigger_local_asterisk_test_call(
+    payload: LocalExtensionTestRequest,
+    _: AdminUser = Depends(get_current_admin),
+) -> dict:
+    """
+    Safely test FastAPI -> Asterisk ARI origination to internal extensions ('1001' or '1002')
+    even while ALLOW_LIVE_CALLS=false. External phone numbers are strictly rejected.
+    """
+    try:
+        result = await AsteriskTelephonyProvider().originate_local_extension(payload.extension)
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=str(exc),
+        ) from exc
+
+    if not result["initiated"] and result["status_code"] == 400:
+        raise HTTPException(status_code=400, detail=result["detail"])
+    return result
+
+
 @router.put("/agent", response_model=AgentConfigOut)
 def update_active_agent_config(
     payload: AgentConfigUpdate,
@@ -37,6 +64,32 @@ def update_active_agent_config(
     db.commit()
     db.refresh(cfg)
     return AgentConfigOut.model_validate(cfg)
+
+
+class LocalExtensionTestRequest(BaseModel):
+    extension: str
+
+
+@router.post("/asterisk/local-test-call")
+async def trigger_local_asterisk_test_call(
+    payload: LocalExtensionTestRequest,
+    _: AdminUser = Depends(get_current_admin),
+) -> dict:
+    """
+    Safely test FastAPI -> Asterisk ARI origination to internal extensions ('1001' or '1002')
+    even while ALLOW_LIVE_CALLS=false. External phone numbers are strictly rejected.
+    """
+    try:
+        result = await AsteriskTelephonyProvider().originate_local_extension(payload.extension)
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=str(exc),
+        ) from exc
+
+    if not result["initiated"] and result["status_code"] == 400:
+        raise HTTPException(status_code=400, detail=result["detail"])
+    return result
 
 
 @router.get("/integrations")

@@ -2,11 +2,12 @@ import asyncio
 from dataclasses import dataclass
 import logging
 import struct
-from typing import Optional, Tuple
+from typing import Dict, Optional, Tuple
 
 logger = logging.getLogger(__name__)
 
 RTP_HEADER_SIZE = 12
+SERVER_RTP_SSRC = 0x56504149  # "VPAI" distinct from Asterisk's SSRC
 
 
 @dataclass
@@ -47,10 +48,31 @@ def parse_rtp_packet(data: bytes) -> Optional[RtpPacketInfo]:
     )
 
 
+def build_rtp_packet(
+    payload_type: int,
+    sequence_number: int,
+    timestamp: int,
+    ssrc: int,
+    payload: bytes,
+) -> bytes:
+    """Build a standard 12-byte RTP v2 header + PCM payload."""
+    header = struct.pack(
+        "!BBHII",
+        0x80,
+        payload_type & 0x7F,
+        sequence_number & 0xFFFF,
+        timestamp & 0xFFFFFFFF,
+        ssrc & 0xFFFFFFFF,
+    )
+    return header + payload
+
+
 class _RtpEchoProtocol(asyncio.DatagramProtocol):
     def __init__(self, server: "RtpEchoBridgeServer") -> None:
         self.server = server
         self.transport: Optional[asyncio.DatagramTransport] = None
+        # Per-peer monotonic RTP sequence & timestamp state
+        self._peer_state: Dict[Tuple[str, int], Tuple[int, int]] = {}
 
     def connection_made(self, transport: asyncio.BaseTransport) -> None:
         self.transport = transport  # type: ignore[assignment]
@@ -71,7 +93,18 @@ class _RtpEchoProtocol(asyncio.DatagramProtocol):
         self.server.last_payload_type = parsed.payload_type
 
         if self.server.echo_enabled and self.transport is not None:
-            self.transport.sendto(data, addr)
+            seq, ts = self._peer_state.get(addr, (1, 0))
+            out_ssrc = SERVER_RTP_SSRC if parsed.ssrc != SERVER_RTP_SSRC else (SERVER_RTP_SSRC ^ 1)
+            outbound = build_rtp_packet(
+                payload_type=parsed.payload_type,
+                sequence_number=seq,
+                timestamp=ts,
+                ssrc=out_ssrc,
+                payload=parsed.payload,
+            )
+            self.transport.sendto(outbound, addr)
+            ts_step = 160 if parsed.payload_type in (0, 8) else 320
+            self._peer_state[addr] = ((seq + 1) & 0xFFFF, (ts + ts_step) & 0xFFFFFFFF)
             self.server.packets_sent += 1
 
         if self.server.packets_received % 100 == 1:

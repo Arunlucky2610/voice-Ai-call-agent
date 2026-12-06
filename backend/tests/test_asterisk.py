@@ -259,7 +259,12 @@ async def test_rtp_echo_server_and_packet_parser():
         echoed, _ = client_sock.recvfrom(2048)
         client_sock.close()
 
-        assert echoed == pkt
+        echoed_parsed = parse_rtp_packet(echoed)
+        assert echoed_parsed is not None
+        assert echoed_parsed.payload == pcm
+        assert echoed_parsed.payload_type == 118
+        assert echoed_parsed.ssrc != 999
+        assert echoed_parsed.sequence_number == 1
         assert srv.packets_received == 1
         assert srv.packets_sent == 1
     finally:

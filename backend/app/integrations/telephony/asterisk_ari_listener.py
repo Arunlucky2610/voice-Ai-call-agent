@@ -124,13 +124,13 @@ class AsteriskAriEventManager:
             )
             add1.raise_for_status()
 
-            # 3. Create externalMedia RTP channel (slin16)
+            # 3. Create externalMedia RTP channel (ulaw, static PT 0)
             em_resp = await client.post(
                 f"{ari_url}/channels/externalMedia",
                 params={
                     "app": app_name,
                     "external_host": ext_host,
-                    "format": "slin16",
+                    "format": "ulaw",
                     "encapsulation": "rtp",
                     "transport": "udp",
                     "connection_type": "client",

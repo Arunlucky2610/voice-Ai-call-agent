@@ -1,0 +1,83 @@
+from functools import lru_cache
+from typing import List
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(
+        env_file=".env",
+        env_file_encoding="utf-8",
+        case_sensitive=True,
+        extra="ignore",
+    )
+
+    APP_NAME: str = "VoiceAI Call Management System"
+    APP_ENV: str = "development"
+    DEBUG: bool = True
+    API_PREFIX: str = "/api"
+    PUBLIC_BASE_URL: str = "http://localhost:8000"
+
+    SECRET_KEY: str = "dev-secret-change-in-production"
+    ACCESS_TOKEN_EXPIRE_MINUTES: int = 720
+    DEFAULT_ADMIN_EMAIL: str = "admin@voicepulse.ai"
+    DEFAULT_ADMIN_PASSWORD: str = "Admin@12345"
+    DEFAULT_ADMIN_NAME: str = "System Administrator"
+
+    CORS_ORIGINS: str = "http://localhost:5173,http://127.0.0.1:5173"
+
+    DATABASE_URL: str = "postgresql+psycopg2://postgres:postgres@localhost:5432/voice_ai_call_agent"
+
+    # Safety & Indian Regulatory Compliance
+    ALLOW_LIVE_CALLS: bool = False
+    REQUIRE_CALL_CONSENT: bool = True
+    BLOCK_DND_NUMBERS: bool = True
+    CALL_RATE_LIMIT_PER_MINUTE: int = 10
+    ACTIVE_CALL_COOLDOWN_SECONDS: int = 60
+    DEFAULT_COUNTRY_CODE: str = "IN"
+
+    # Telephony
+    TELEPHONY_PROVIDER: str = "mock"
+
+    # Exotel
+    EXOTEL_ACCOUNT_SID: str = ""
+    EXOTEL_API_KEY: str = ""
+    EXOTEL_API_TOKEN: str = ""
+    EXOTEL_SUBDOMAIN: str = "api.in.exotel.com"
+    EXOTEL_CALLER_ID: str = ""
+    EXOTEL_WEBHOOK_SECRET: str = ""
+    EXOTEL_RECORD_CALLS: bool = True
+    EXOTEL_DEFAULT_SAMPLE_RATE: int = 16000
+
+    # Lyzr AI
+    LYZR_API_KEY: str = ""
+    LYZR_AGENT_ID: str = ""
+    LYZR_USER_ID: str = ""
+    LYZR_BASE_URL: str = "https://agent-prod.studio.lyzr.ai"
+    LYZR_VOICE_BASE_URL: str = "https://voice-livekit.studio.lyzr.ai"
+    LYZR_SCHEDULER_BASE_URL: str = "https://scheduler.studio.lyzr.ai"
+    LYZR_WEBHOOK_SECRET: str = ""
+
+    @property
+    def cors_origins_list(self) -> List[str]:
+        return [origin.strip() for origin in self.CORS_ORIGINS.split(",") if origin.strip()]
+
+    @property
+    def is_exotel_configured(self) -> bool:
+        return bool(
+            self.EXOTEL_ACCOUNT_SID
+            and self.EXOTEL_API_KEY
+            and self.EXOTEL_API_TOKEN
+            and self.EXOTEL_CALLER_ID
+        )
+
+    @property
+    def is_lyzr_configured(self) -> bool:
+        return bool(self.LYZR_API_KEY and self.LYZR_AGENT_ID)
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()
+
+
+settings = get_settings()

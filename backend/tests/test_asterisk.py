@@ -1,0 +1,183 @@
+import hashlib
+import hmac
+import json
+
+import httpx
+import pytest
+from fastapi import HTTPException
+
+from app.core.config import settings
+from app.integrations.telephony.asterisk import AsteriskTelephonyProvider
+from app.integrations.telephony.provider import get_telephony_provider
+from app.integrations.telephony.schemas import OutboundCallRequest
+
+
+def test_provider_selection_and_allow_live_calls_safety(monkeypatch):
+    monkeypatch.setattr(settings, "ALLOW_LIVE_CALLS", False)
+    assert get_telephony_provider("mock").provider_name == "mock"
+
+    for mode in ("asterisk", "exotel", "livekit_sip"):
+        with pytest.raises(HTTPException) as exc:
+            get_telephony_provider(mode)
+        assert exc.value.status_code == 400
+        assert "ALLOW_LIVE_CALLS=false" in exc.value.detail
+
+    monkeypatch.setattr(settings, "ALLOW_LIVE_CALLS", True)
+    monkeypatch.setattr(settings, "ASTERISK_ARI_URL", "http://localhost:8088/ari")
+    monkeypatch.setattr(settings, "ASTERISK_ARI_USERNAME", "voicepulse")
+    monkeypatch.setattr(settings, "ASTERISK_ARI_PASSWORD", "secret")
+    monkeypatch.setattr(settings, "ASTERISK_SIP_ENDPOINT", "PJSIP/1001")
+    assert get_telephony_provider("asterisk").provider_name == "asterisk"
+
+
+def test_asterisk_endpoint_resolution(monkeypatch):
+    monkeypatch.setattr(settings, "ASTERISK_ARI_URL", "http://localhost:8088/ari")
+    monkeypatch.setattr(settings, "ASTERISK_ARI_USERNAME", "voicepulse")
+    monkeypatch.setattr(settings, "ASTERISK_ARI_PASSWORD", "secret")
+
+    monkeypatch.setattr(settings, "ASTERISK_SIP_ENDPOINT", "PJSIP/1001")
+    p1 = AsteriskTelephonyProvider()
+    assert p1.resolve_dial_endpoint("+919876543210") == "PJSIP/1001"
+
+    monkeypatch.setattr(settings, "ASTERISK_SIP_ENDPOINT", "PJSIP/{number}@india_trunk")
+    p2 = AsteriskTelephonyProvider()
+    assert p2.resolve_dial_endpoint("+919876543210") == "PJSIP/+919876543210@india_trunk"
+
+
+@pytest.mark.asyncio
+async def test_asterisk_ari_connectivity_originate_hangup_and_external_media(monkeypatch):
+    class MockARIResp:
+        def __init__(self, status_code, payload):
+            self.status_code = status_code
+            self._payload = payload
+            self.headers = {"content-type": "application/json"}
+            self.text = json.dumps(payload)
+
+        def json(self):
+            return self._payload
+
+        def raise_for_status(self):
+            if self.status_code >= 400:
+                raise RuntimeError("HTTP error")
+
+    async def mock_get(self, url, **kwargs):
+        assert url.endswith("/asterisk/info")
+        assert kwargs["auth"] == ("voicepulse", "secret")
+        return MockARIResp(200, {"build": {"version": "20.7.0"}})
+
+    async def mock_post(self, url, **kwargs):
+        if url.endswith("/channels"):
+            assert kwargs["params"]["endpoint"] == "PJSIP/1001"
+            assert kwargs["params"]["app"] == "voicepulse"
+            return MockARIResp(200, {"id": "vp-call-1", "state": "Down"})
+        if url.endswith("/channels/externalMedia"):
+            assert kwargs["params"]["format"] == "slin16"
+            assert kwargs["params"]["encapsulation"] == "rtp"
+            return MockARIResp(200, {"id": "ext-media-1"})
+        return MockARIResp(404, {})
+
+    async def mock_delete(self, url, **kwargs):
+        assert url.endswith("/channels/vp-call-1")
+        return MockARIResp(204, {})
+
+    monkeypatch.setattr(httpx.AsyncClient, "get", mock_get)
+    monkeypatch.setattr(httpx.AsyncClient, "post", mock_post)
+    monkeypatch.setattr(httpx.AsyncClient, "delete", mock_delete)
+
+    monkeypatch.setattr(settings, "ASTERISK_ARI_URL", "http://localhost:8088/ari")
+    monkeypatch.setattr(settings, "ASTERISK_ARI_USERNAME", "voicepulse")
+    monkeypatch.setattr(settings, "ASTERISK_ARI_PASSWORD", "secret")
+    monkeypatch.setattr(settings, "ASTERISK_SIP_ENDPOINT", "PJSIP/1001")
+    monkeypatch.setattr(settings, "ASTERISK_APP_NAME", "voicepulse")
+
+    provider = AsteriskTelephonyProvider()
+
+    health = await provider.check_connectivity()
+    assert health["connected"] is True
+    assert health["version"] == "20.7.0"
+
+    init_res = await provider.initiate_outbound_call(
+        OutboundCallRequest(
+            call_id="call-1",
+            customer_id="cust-1",
+            customer_name="Suresh",
+            destination_number="+919876543210",
+            business_name="VoicePulse",
+            call_purpose="Check-in",
+            system_prompt="Be polite",
+            status_callback_url="http://localhost:8000/api/webhooks/asterisk",
+        )
+    )
+    assert init_res.provider_name == "asterisk"
+    assert init_res.provider_call_id == "vp-call-1"
+    assert init_res.status == "Initiating"
+
+    ext_media = await provider.create_external_media_channel("127.0.0.1:40000")
+    assert ext_media["id"] == "ext-media-1"
+
+    hangup = await provider.cancel_call("vp-call-1")
+    assert hangup.cancelled is True
+
+
+def test_asterisk_ari_webhook_lifecycle_and_signature(client, auth_headers, db_session):
+    from app.models.call import Call, CallStatus
+    from app.models.customer import Customer
+
+    cust = Customer(first_name="AsteriskUser", mobile_number="+919876512345")
+    db_session.add(cust)
+    db_session.flush()
+
+    call = Call(
+        customer_id=cust.id,
+        provider_name="asterisk",
+        provider_call_id="vp-ast-100",
+        is_mock=False,
+        status=CallStatus.INITIATING.value,
+    )
+    db_session.add(call)
+    db_session.commit()
+
+    old_secret = settings.ASTERISK_WEBHOOK_SECRET
+    settings.ASTERISK_WEBHOOK_SECRET = "ast-secret"
+    try:
+        ev1 = json.dumps(
+            {
+                "type": "StasisStart",
+                "channel": {"id": "vp-ast-100", "state": "Up"},
+                "args": [str(call.id)],
+            }
+        ).encode("utf-8")
+        sig1 = hmac.new(b"ast-secret", ev1, hashlib.sha256).hexdigest()
+
+        bad = client.post(
+            "/api/webhooks/asterisk",
+            content=ev1,
+            headers={"Content-Type": "application/json", "X-Webhook-Signature": "sha256=bad"},
+        )
+        assert bad.status_code == 401
+
+        r1 = client.post(
+            "/api/webhooks/asterisk",
+            content=ev1,
+            headers={"Content-Type": "application/json", "X-Webhook-Signature": f"sha256={sig1}"},
+        )
+        assert r1.status_code == 200
+        assert r1.json()["call_status"] == "In Progress"
+
+        ev2 = json.dumps(
+            {
+                "type": "ChannelDestroyed",
+                "channel": {"id": "vp-ast-100", "state": "Up"},
+                "cause_txt": "Normal Clearing",
+            }
+        ).encode("utf-8")
+        sig2 = hmac.new(b"ast-secret", ev2, hashlib.sha256).hexdigest()
+        r2 = client.post(
+            "/api/webhooks/asterisk",
+            content=ev2,
+            headers={"Content-Type": "application/json", "X-Webhook-Signature": f"sha256={sig2}"},
+        )
+        assert r2.status_code == 200
+        assert r2.json()["call_status"] == "Completed"
+    finally:
+        settings.ASTERISK_WEBHOOK_SECRET = old_secret

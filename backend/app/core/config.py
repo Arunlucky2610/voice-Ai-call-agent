@@ -38,6 +38,14 @@ class Settings(BaseSettings):
     # Telephony
     TELEPHONY_PROVIDER: str = "mock"
 
+    # Asterisk ARI (Open-Source Telephony / Local SIP Softphone)
+    ASTERISK_ARI_URL: str = ""
+    ASTERISK_ARI_USERNAME: str = ""
+    ASTERISK_ARI_PASSWORD: str = ""
+    ASTERISK_SIP_ENDPOINT: str = ""
+    ASTERISK_APP_NAME: str = "voicepulse"
+    ASTERISK_WEBHOOK_SECRET: str = ""
+
     # Exotel
     EXOTEL_ACCOUNT_SID: str = ""
     EXOTEL_API_KEY: str = ""
@@ -76,6 +84,15 @@ class Settings(BaseSettings):
     @property
     def cors_origins_list(self) -> List[str]:
         return [origin.strip() for origin in self.CORS_ORIGINS.split(",") if origin.strip()]
+
+    @property
+    def is_asterisk_configured(self) -> bool:
+        return bool(
+            self.ASTERISK_ARI_URL
+            and self.ASTERISK_ARI_USERNAME
+            and self.ASTERISK_ARI_PASSWORD
+            and self.ASTERISK_SIP_ENDPOINT
+        )
 
     @property
     def is_exotel_configured(self) -> bool:

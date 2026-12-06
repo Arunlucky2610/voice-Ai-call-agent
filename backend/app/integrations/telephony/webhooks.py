@@ -117,3 +117,53 @@ def normalize_telephony_webhook(payload: Dict[str, Any]) -> NormalizedTelephonyW
         ended_at=_parse_datetime(payload.get("EndTime") or payload.get("ended_at")),
         raw_payload=payload,
     )
+
+
+def normalize_asterisk_event(payload: Dict[str, Any]) -> Dict[str, Any]:
+    """
+    Convert an Asterisk ARI Stasis/Channel event JSON into canonical fields
+    compatible with `normalize_telephony_webhook`.
+    """
+    event_type = str(payload.get("type") or "").strip()
+    channel = payload.get("channel") or {}
+    channel_id = str(channel.get("id") or payload.get("channel_id") or "").strip()
+    channel_state = str(channel.get("state") or "").strip()
+    args = payload.get("args") or []
+    internal_call_id = str(args[0]).strip() if args else None
+    if not internal_call_id and channel_id.startswith("vp-"):
+        internal_call_id = channel_id[len("vp-"):]
+
+    cause_txt = str(payload.get("cause_txt") or "").lower()
+    mapped_status = "initiating"
+    if event_type == "StasisStart":
+        mapped_status = "in-progress" if channel_state.lower() == "up" else "ringing"
+    elif event_type == "ChannelStateChange":
+        state_l = channel_state.lower()
+        if state_l == "ringing":
+            mapped_status = "ringing"
+        elif state_l == "up":
+            mapped_status = "in-progress"
+    elif event_type in ("ChannelDestroyed", "StasisEnd"):
+        if "busy" in cause_txt:
+            mapped_status = "busy"
+        elif "no answer" in cause_txt or "no user responding" in cause_txt:
+            mapped_status = "no-answer"
+        elif "cancel" in cause_txt:
+            mapped_status = "cancelled"
+        elif "fail" in cause_txt or "rejected" in cause_txt:
+            mapped_status = "failed"
+        else:
+            mapped_status = "completed"
+    elif event_type == "ChannelHangupRequest":
+        mapped_status = "cancelled"
+
+    return {
+        "provider_name": "asterisk",
+        "provider_call_id": channel_id,
+        "internal_call_id": internal_call_id,
+        "status": mapped_status,
+        "timestamp": payload.get("timestamp"),
+        "error_message": payload.get("cause_txt") if mapped_status == "failed" else None,
+        "asterisk_event_type": event_type,
+        "raw_event": payload,
+    }

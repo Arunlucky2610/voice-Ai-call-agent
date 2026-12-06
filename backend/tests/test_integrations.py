@@ -309,6 +309,6 @@ def test_call_timeout_cleanup_and_readiness_panel(client, auth_headers, db_sessi
     integ = client.get("/api/settings/integrations", headers=auth_headers)
     assert integ.status_code == 200
     readiness = integ.json()["readiness"]
-    assert len(readiness["items"]) == 12
+    assert len(readiness["items"]) == 14
     assert readiness["real_calling_ready"] is False
     assert len(readiness["blocking_reasons"]) >= 1

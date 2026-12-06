@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 from app.core.config import settings
 from app.core.security import verify_hmac_sha256_signature
 from app.database.session import get_db
+from app.integrations.telephony.webhooks import normalize_asterisk_event
 from app.services import call_service
 
 router = APIRouter(prefix="/webhooks", tags=["Webhooks"])
@@ -90,5 +91,37 @@ async def lyzr_webhook(
     return await call_service.process_lyzr_webhook(
         db=db,
         payload=payload,
+        signature_valid=signature_valid,
+    )
+
+
+@router.post("/asterisk")
+async def asterisk_ari_webhook(
+    request: Request,
+    db: Session = Depends(get_db),
+    x_webhook_signature: str | None = Header(default=None),
+) -> Dict[str, Any]:
+    raw_body, payload = await _parse_request_payload(request)
+
+    secret = settings.ASTERISK_WEBHOOK_SECRET
+    if secret:
+        if not verify_hmac_sha256_signature(raw_body, x_webhook_signature, secret):
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Invalid Asterisk webhook signature.",
+            )
+        signature_valid = True
+    elif settings.APP_ENV.lower() == "production":
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="ASTERISK_WEBHOOK_SECRET must be configured in production.",
+        )
+    else:
+        signature_valid = False
+
+    canonical_payload = normalize_asterisk_event(payload)
+    return await call_service.process_telephony_webhook(
+        db=db,
+        payload=canonical_payload,
         signature_valid=signature_valid,
     )

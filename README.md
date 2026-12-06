@@ -302,6 +302,33 @@ npm run build
 
 ---
 
+## Asterisk Open-Source Telephony & Local SIP Softphone Testing
+
+VoicePulse AI includes an **Asterisk ARI** provider ([`asterisk.py`](backend/app/integrations/telephony/asterisk.py)) for open-source PBX integration and zero-cost local SIP softphone testing—without calling real mobile numbers.
+
+1. **Start Local Asterisk (Native Apple Silicon `arm64` Docker Image)**:
+   ```bash
+   docker compose --profile asterisk up -d --build
+   ```
+   Built from [`asterisk/Dockerfile`](asterisk/Dockerfile) (`debian:bookworm-slim` + official `asterisk` package), with ports bound strictly to `127.0.0.1` (`5060`, `8088`, `10000-10020`) and credentials injected from environment variables (`ASTERISK_ARI_PASSWORD`, `ASTERISK_EXT_1001_PASSWORD`, `ASTERISK_EXT_1002_PASSWORD`).
+2. **Register a Local SIP Softphone** (e.g., Zoiper, Linphone, or MicroSIP):
+   - SIP Server: `127.0.0.1:5060` (UDP)
+   - Username: `1001` · Password: `softphone-1001-dev`
+3. **Configure `backend/.env` for Local Softphone Testing**:
+   ```env
+   TELEPHONY_PROVIDER=asterisk
+   ALLOW_LIVE_CALLS=true
+   ASTERISK_ARI_URL=http://localhost:8088/ari
+   ASTERISK_ARI_USERNAME=voicepulse
+   ASTERISK_ARI_PASSWORD=change-asterisk-ari-password
+   ASTERISK_SIP_ENDPOINT=PJSIP/1001
+   ```
+4. **Audio Integration Note**:
+   - Asterisk connects to **LiveKit + Lyzr Voice Agent** via a PJSIP trunk to LiveKit SIP or ARI `externalMedia` RTP (`slin16`). Lyzr's `/v3/inference/chat/` is text-only and does not stream raw audio.
+   - Calling real Indian mobile numbers through Asterisk requires connecting an external, KYC/DLT-compliant Indian SIP trunk.
+
+---
+
 ## Troubleshooting Guide
 
 | Symptom | Likely Cause | Fix |

@@ -6,6 +6,7 @@ from app.core.config import settings
 from app.core.languages import list_supported_languages
 from app.database.session import get_db
 from app.integrations.lyzr.voice_agent import lyzr_voice_service
+from app.integrations.telephony.asterisk import AsteriskTelephonyProvider
 from app.integrations.telephony.exotel import ExotelTelephonyProvider
 from app.integrations.telephony.livekit_sip import LiveKitSIPTelephonyProvider
 from app.models.admin_user import AdminUser
@@ -50,6 +51,7 @@ async def get_integrations_status(
     lyzr_status = None
     exotel_conn = None
     livekit_conn = None
+    asterisk_conn = None
 
     if verify_lyzr:
         if settings.is_lyzr_configured or (settings.LYZR_API_KEY and lyzr_agent_id):
@@ -58,6 +60,8 @@ async def get_integrations_status(
             exotel_conn = await ExotelTelephonyProvider().check_account_connectivity()
         if settings.LIVEKIT_URL and settings.LIVEKIT_API_KEY and settings.LIVEKIT_API_SECRET:
             livekit_conn = await LiveKitSIPTelephonyProvider().check_connectivity()
+        if settings.is_asterisk_configured:
+            asterisk_conn = await AsteriskTelephonyProvider().check_connectivity()
 
     # Build 12-item Readiness Checklist with strict honest statuses
     lyzr_api_state = (
@@ -78,6 +82,12 @@ async def get_integrations_status(
     )
     exotel_caller_state = "Configured" if settings.EXOTEL_CALLER_ID else "Missing Credentials"
     exotel_feature_state = "Configured" if settings.is_exotel_configured else "Pending Manual Setup"
+    asterisk_creds_state = "Configured" if settings.is_asterisk_configured else "Missing Credentials"
+    asterisk_conn_state = (
+        asterisk_conn["status"]
+        if asterisk_conn
+        else ("Configured" if settings.is_asterisk_configured else "Missing Credentials")
+    )
 
     livekit_state = (
         livekit_conn["status"]
@@ -137,6 +147,8 @@ async def get_integrations_status(
         {"key": "exotel_conn", "label": "Exotel Account Connectivity", "status": exotel_conn_state},
         {"key": "exotel_caller", "label": "Exotel Caller ID (ExoPhone)", "status": exotel_caller_state},
         {"key": "exotel_feature", "label": "Exotel vSIP / Connect Voice AI", "status": exotel_feature_state},
+        {"key": "asterisk_creds", "label": "Asterisk ARI Credentials", "status": asterisk_creds_state},
+        {"key": "asterisk_conn", "label": "Asterisk ARI Connectivity", "status": asterisk_conn_state},
         {"key": "livekit_conn", "label": "LiveKit Connection", "status": livekit_state},
         {"key": "sip_trunk", "label": "SIP Outbound Trunk", "status": sip_trunk_state},
         {"key": "public_url", "label": "Public HTTPS / WSS URL", "status": public_url_state},
@@ -157,6 +169,7 @@ async def get_integrations_status(
                 else None
             ),
             "livekit_sip_configured": settings.is_livekit_sip_configured,
+            "asterisk_configured": settings.is_asterisk_configured,
             "india_compliance": {
                 "require_call_consent": settings.REQUIRE_CALL_CONSENT,
                 "block_dnd_numbers": settings.BLOCK_DND_NUMBERS,

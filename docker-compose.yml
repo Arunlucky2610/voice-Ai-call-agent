@@ -8,7 +8,7 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
       POSTGRES_DB: ${POSTGRES_DB:-voice_ai_call_agent}
     ports:
-      - "${POSTGRES_PORT:-5432}:5432"
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
@@ -16,6 +16,32 @@ services:
       interval: 5s
       timeout: 5s
       retries: 5
+
+  # Native Apple Silicon (arm64) Asterisk PBX for local SIP softphone & ARI testing:
+  #   docker compose --profile asterisk up -d --build
+  asterisk:
+    build:
+      context: ./asterisk
+      dockerfile: Dockerfile
+    container_name: voicepulse_asterisk
+    profiles: ["asterisk"]
+    restart: unless-stopped
+    environment:
+      ASTERISK_ARI_USERNAME: ${ASTERISK_ARI_USERNAME:-voicepulse}
+      ASTERISK_ARI_PASSWORD: ${ASTERISK_ARI_PASSWORD:-change-asterisk-ari-password}
+      ASTERISK_EXT_1001_PASSWORD: ${ASTERISK_EXT_1001_PASSWORD:-softphone-1001-dev}
+      ASTERISK_EXT_1002_PASSWORD: ${ASTERISK_EXT_1002_PASSWORD:-softphone-1002-dev}
+    ports:
+      - "127.0.0.1:5060:5060/udp"
+      - "127.0.0.1:5060:5060/tcp"
+      - "127.0.0.1:8088:8088"
+      - "127.0.0.1:10000-10020:10000-10020/udp"
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf -u $${ASTERISK_ARI_USERNAME}:$${ASTERISK_ARI_PASSWORD} http://127.0.0.1:8088/ari/asterisk/info >/dev/null || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
 
 volumes:
   postgres_data:

@@ -161,6 +161,8 @@ export interface IntegrationStatus {
     exotel_configured: boolean;
     exotel_subdomain: string;
     exotel_caller_id_masked: string | null;
+    livekit_sip_configured?: boolean;
+    asterisk_configured?: boolean;
     india_compliance: {
       require_call_consent: boolean;
       block_dnd_numbers: boolean;

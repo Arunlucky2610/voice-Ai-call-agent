@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 130" width="100%" height="130" role="img" aria-label="Designed by Arun">
+  <defs>
+    <linearGradient id="footerGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#0f172a"/>
+      <stop offset="50%" stop-color="#1e1b4b"/>
+      <stop offset="100%" stop-color="#0c4a6e"/>
+    </linearGradient>
+    <linearGradient id="lineGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#38bdf8"/>
+      <stop offset="50%" stop-color="#818cf8"/>
+      <stop offset="100%" stop-color="#34d399"/>
+    </linearGradient>
+  </defs>
+
+  <rect width="1200" height="130" rx="16" fill="url(#footerGrad)"/>
+  <rect x="0" y="0" width="1200" height="3" rx="1.5" fill="url(#lineGrad)"/>
+
+  <text x="600" y="54" text-anchor="middle" font-family="Inter, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif" font-size="24" font-weight="700" fill="#ffffff">
+    Designed &amp; Engineered by Arun (@Arunlucky2610)
+  </text>
+  <text x="600" y="88" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="14" fill="#94a3b8">
+    Building Real-Time AI Voice Systems  •  github.com/Arunlucky2610
+  </text>
+
+  <!-- Subtle animated pulse bar -->
+  <rect x="470" y="106" width="260" height="3" rx="1.5" fill="url(#lineGrad)">
+    <animate attributeName="opacity" values="0.35;1;0.35" dur="2.5s" repeatCount="indefinite"/>
+  </rect>
+</svg>

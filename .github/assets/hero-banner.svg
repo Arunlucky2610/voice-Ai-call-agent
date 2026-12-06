@@ -1,0 +1,60 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 260" width="100%" height="260" role="img" aria-label="VoicePulse AI Banner">
+  <defs>
+    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0f172a"/>
+      <stop offset="50%" stop-color="#1e1b4b"/>
+      <stop offset="100%" stop-color="#0c4a6e"/>
+    </linearGradient>
+    <linearGradient id="accentGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#818cf8"/>
+      <stop offset="50%" stop-color="#38bdf8"/>
+      <stop offset="100%" stop-color="#34d399"/>
+    </linearGradient>
+    <radialGradient id="glowLeft" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#6366f1" stop-opacity="0.35"/>
+      <stop offset="100%" stop-color="#6366f1" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="glowRight" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#0ea5e9" stop-opacity="0.3"/>
+      <stop offset="100%" stop-color="#0ea5e9" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+
+  <rect width="1200" height="260" rx="18" fill="url(#bgGrad)"/>
+  <circle cx="220" cy="130" r="180" fill="url(#glowLeft)">
+    <animate attributeName="cx" values="200;260;200" dur="8s" repeatCount="indefinite"/>
+  </circle>
+  <circle cx="980" cy="130" r="190" fill="url(#glowRight)">
+    <animate attributeName="cx" values="1000;940;1000" dur="9s" repeatCount="indefinite"/>
+  </circle>
+
+  <!-- Animated Voice Waveform (Left) -->
+  <g transform="translate(90, 130)" fill="url(#accentGrad)">
+    <rect x="0" y="-14" width="6" height="28" rx="3"><animate attributeName="height" values="20;56;20" dur="1.1s" repeatCount="indefinite"/><animate attributeName="y" values="-10;-28;-10" dur="1.1s" repeatCount="indefinite"/></rect>
+    <rect x="14" y="-24" width="6" height="48" rx="3"><animate attributeName="height" values="48;18;48" dur="0.9s" repeatCount="indefinite"/><animate attributeName="y" values="-24;-9;-24" dur="0.9s" repeatCount="indefinite"/></rect>
+    <rect x="28" y="-32" width="6" height="64" rx="3"><animate attributeName="height" values="28;72;28" dur="1.25s" repeatCount="indefinite"/><animate attributeName="y" values="-14;-36;-14" dur="1.25s" repeatCount="indefinite"/></rect>
+    <rect x="42" y="-18" width="6" height="36" rx="3"><animate attributeName="height" values="60;22;60" dur="1.0s" repeatCount="indefinite"/><animate attributeName="y" values="-30;-11;-30" dur="1.0s" repeatCount="indefinite"/></rect>
+    <rect x="56" y="-26" width="6" height="52" rx="3"><animate attributeName="height" values="24;64;24" dur="1.3s" repeatCount="indefinite"/><animate attributeName="y" values="-12;-32;-12" dur="1.3s" repeatCount="indefinite"/></rect>
+  </g>
+
+  <!-- Animated Voice Waveform (Right) -->
+  <g transform="translate(1048, 130)" fill="url(#accentGrad)">
+    <rect x="0" y="-26" width="6" height="52" rx="3"><animate attributeName="height" values="24;64;24" dur="1.3s" repeatCount="indefinite"/><animate attributeName="y" values="-12;-32;-12" dur="1.3s" repeatCount="indefinite"/></rect>
+    <rect x="14" y="-18" width="6" height="36" rx="3"><animate attributeName="height" values="60;22;60" dur="1.0s" repeatCount="indefinite"/><animate attributeName="y" values="-30;-11;-30" dur="1.0s" repeatCount="indefinite"/></rect>
+    <rect x="28" y="-32" width="6" height="64" rx="3"><animate attributeName="height" values="28;72;28" dur="1.25s" repeatCount="indefinite"/><animate attributeName="y" values="-14;-36;-14" dur="1.25s" repeatCount="indefinite"/></rect>
+    <rect x="42" y="-24" width="6" height="48" rx="3"><animate attributeName="height" values="48;18;48" dur="0.9s" repeatCount="indefinite"/><animate attributeName="y" values="-24;-9;-24" dur="0.9s" repeatCount="indefinite"/></rect>
+    <rect x="56" y="-14" width="6" height="28" rx="3"><animate attributeName="height" values="20;56;20" dur="1.1s" repeatCount="indefinite"/><animate attributeName="y" values="-10;-28;-10" dur="1.1s" repeatCount="indefinite"/></rect>
+  </g>
+
+  <!-- Title & Subtitle -->
+  <text x="600" y="118" text-anchor="middle" font-family="Inter, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif" font-size="60" font-weight="800" fill="#ffffff" letter-spacing="-1">
+    VoicePulse AI
+  </text>
+  <rect x="420" y="138" width="360" height="3" rx="1.5" fill="url(#accentGrad)"/>
+  <text x="600" y="176" text-anchor="middle" font-family="Inter, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif" font-size="21" font-weight="500" fill="#cbd5e1">
+    Real-Time AI Voice Calling &amp; Asterisk RTP Platform
+  </text>
+  <text x="600" y="212" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="14" fill="#38bdf8">
+    faster-whisper STT  •  piper-tts  •  Credit-Safe Lyzr AI  •  G.711 u-law RTP
+  </text>
+</svg>

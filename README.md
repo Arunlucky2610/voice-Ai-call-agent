@@ -1,11 +1,13 @@
 <div align="center">
 
-<!-- Animated Wave Header -->
-<img src="https://capsule-render.vercel.app/api?type=waving&color=0:4f46e5,50:6366f1,100:0ea5e9&height=210&section=header&text=VoicePulse%20AI&fontSize=56&fontColor=ffffff&fontAlignY=38&desc=Real-Time%20AI%20Voice%20Calling%20%26%20Asterisk%20RTP%20Platform&descAlignY=60&descSize=18&animation=fadeIn" width="100%" alt="VoicePulse AI Banner" />
+<!-- Animated Local SVG Banner -->
+<img src="./.github/assets/hero-banner.svg" width="100%" alt="VoicePulse AI Banner" />
 
-<!-- Animated Typing Tagline -->
+<br/>
+
+<!-- Animated Cycling Tagline SVG -->
 <a href="https://github.com/Arunlucky2610/voice-Ai-call-agent">
-  <img src="https://readme-typing-svg.demolab.com?font=Inter&weight=600&size=20&duration=3000&pause=1000&color=6366F1&center=true&vCenter=true&multiline=false&width=760&height=42&lines=Real-Time+AI+Voice+Agent+%E2%80%A2+Asterisk+20+ARI+%26+G.711+ulaw+RTP;Free+Offline+Speech%3A+faster-whisper+STT+%2B+piper-tts+TTS;Credit-Safe+Lyzr+AI+Brain+%2B+SaaS+Contacts+%26+Calling+UI;Multilingual+India%3A+Telugu+%E2%80%A2+English+%E2%80%A2+Hindi+%E2%80%A2+Tamil+%E2%80%A2+Kannada" alt="Typing SVG" />
+  <img src="./.github/assets/typing-tagline.svg" width="88%" alt="VoicePulse AI Highlights" />
 </a>
 
 <br/>
@@ -164,13 +166,7 @@ cd frontend && npm run build
 
 <div align="center">
 
-<a href="https://readme-typing-svg.demolab.com">
-  <img src="https://readme-typing-svg.demolab.com?font=Inter&weight=700&size=22&duration=3500&pause=1200&color=0EA5E9&center=true&vCenter=true&width=520&height=40&lines=Designed+%26+Engineered+by+Arun;Building+Real-Time+AI+%26+Voice+Systems" alt="Author Typing SVG" />
-</a>
-
-<br/>
-
-### **Arun** (`@Arunlucky2610`)
+### **Author & Designed by Arun** (`@Arunlucky2610`)
 
 [![GitHub Profile](https://img.shields.io/badge/GitHub-Arunlucky2610-181717?style=for-the-badge&logo=github&logoColor=white)](https://github.com/Arunlucky2610)
 [![Repo](https://img.shields.io/badge/Repository-voice--Ai--call--agent-6366F1?style=for-the-badge&logo=git&logoColor=white)](https://github.com/Arunlucky2610/voice-Ai-call-agent)
@@ -179,7 +175,7 @@ cd frontend && npm run build
 
 <br/>
 
-<!-- Animated Footer Wave -->
-<img src="https://capsule-render.vercel.app/api?type=waving&color=0:0ea5e9,50:6366f1,100:4f46e5&height=120&section=footer&animation=fadeIn" width="100%" alt="Footer Wave" />
+<!-- Animated Local SVG Footer -->
+<img src="./.github/assets/footer-wave.svg" width="100%" alt="Designed by Arun" />
 
 </div>
